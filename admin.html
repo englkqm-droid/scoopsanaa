@@ -1,0 +1,925 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>لوحة إدارة سكوب صنعاء | Scoop Sanaa Admin</title>
+
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700;800;900&display=swap" rel="stylesheet">
+
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: { sans: ['Cairo', 'sans-serif'] },
+          colors: {
+            navy: { 900: '#0F172A', 800: '#1E293B', 700: '#334155' },
+            scoop: { 500: '#F97316', 600: '#EA580C', 50: '#FFF7ED' }
+          }
+        }
+      }
+    }
+  </script>
+
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <style>
+    body { font-family: 'Cairo', sans-serif; background-color: #F8FAFC; }
+    .no-scrollbar::-webkit-scrollbar { display: none; }
+    .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+    @keyframes popDown {
+      from { opacity: 0; transform: translateY(-6px) scale(0.98); }
+      to { opacity: 1; transform: translateY(0) scale(1); }
+    }
+    .dropdown-pop { animation: popDown 0.16s ease-out; }
+    @media print {
+      body > *:not(#voucherModal) { display: none !important; }
+      #voucherModal { position: static !important; background: #fff !important; padding: 0 !important; }
+      #voucherModal .no-print { display: none !important; }
+      #voucherPrintable { box-shadow: none !important; border: none !important; max-width: 100% !important; }
+    }
+  </style>
+</head>
+<body class="text-slate-800 pb-16">
+
+  <div id="adminToast" class="hidden fixed bottom-6 left-1/2 -translate-x-1/2 z-50 px-5 py-2.5 rounded-2xl bg-navy-900 text-white text-xs font-extrabold shadow-xl"></div>
+
+  <header class="bg-navy-900 text-white sticky top-0 z-30 shadow-md">
+    <div class="max-w-6xl mx-auto px-4 py-3.5 flex items-center justify-between gap-3 flex-wrap">
+      <div class="flex items-center gap-3">
+        <div class="w-10 h-10 rounded-xl bg-gradient-to-br from-scoop-500 to-scoop-600 flex items-center justify-center font-black text-xl">S</div>
+        <div>
+          <h1 class="text-base sm:text-lg font-black leading-none">لوحة إدارة سكوب صنعاء</h1>
+          <p class="text-[11px] text-slate-400 mt-1">العروض، المتاجر، الأقسام، الأحياء، المشتريات، القرعة، التسويات والأمان</p>
+        </div>
+      </div>
+
+      <div class="flex items-center gap-2">
+        <a href="./index.html" target="_blank" class="bg-navy-800 hover:bg-navy-700 text-xs font-extrabold px-3.5 py-2 rounded-xl border border-slate-700 transition">
+          🌐 معاينة المنصة
+        </a>
+        <button type="button" onclick="refreshAllAdminData()" class="bg-scoop-500 hover:bg-scoop-600 text-white text-xs font-extrabold px-3.5 py-2 rounded-xl transition">
+          🔄 تحديث البيانات
+        </button>
+      </div>
+    </div>
+
+    <div class="max-w-6xl mx-auto px-4 pb-2.5 flex items-center gap-2 overflow-x-auto no-scrollbar">
+      <button onclick="switchAdminTab('offers')" id="tab-offers" class="admin-tab-btn px-3.5 py-2 rounded-xl text-xs font-black bg-scoop-500 text-white shrink-0">🏷️ العروض</button>
+      <button onclick="switchAdminTab('stores')" id="tab-stores" class="admin-tab-btn px-3.5 py-2 rounded-xl text-xs font-bold bg-navy-800 text-slate-300 hover:text-white shrink-0">🏪 المتاجر والـ PIN</button>
+      <button onclick="switchAdminTab('taxonomy')" id="tab-taxonomy" class="admin-tab-btn px-3.5 py-2 rounded-xl text-xs font-bold bg-navy-800 text-slate-300 hover:text-white shrink-0">🗂️ الأقسام والأحياء</button>
+      <button onclick="switchAdminTab('purchases')" id="tab-purchases" class="admin-tab-btn px-3.5 py-2 rounded-xl text-xs font-bold bg-navy-800 text-slate-300 hover:text-white shrink-0">🧾 المشتريات والتسويات</button>
+      <button onclick="switchAdminTab('draws')" id="tab-draws" class="admin-tab-btn px-3.5 py-2 rounded-xl text-xs font-bold bg-navy-800 text-slate-300 hover:text-white shrink-0">🎟️ القرعة والمطالبات</button>
+      <button onclick="switchAdminTab('security')" id="tab-security" class="admin-tab-btn px-3.5 py-2 rounded-xl text-xs font-bold bg-navy-800 text-slate-300 hover:text-white shrink-0">🛡️ الاشتباه وحظر الأجهزة</button>
+    </div>
+  </header>
+
+  <main class="max-w-6xl mx-auto px-4 pt-5 space-y-6">
+    <section class="grid grid-cols-2 sm:grid-cols-5 gap-3">
+      <div class="bg-white rounded-2xl p-3.5 border border-slate-200/80 shadow-sm"><div class="text-[11px] font-bold text-slate-500">إجمالي العروض</div><div id="statOffersCount" class="text-xl font-black text-navy-900 mt-1">0</div></div>
+      <div class="bg-white rounded-2xl p-3.5 border border-slate-200/80 shadow-sm"><div class="text-[11px] font-bold text-slate-500">إجمالي المشتريات</div><div id="statPurchasesCount" class="text-xl font-black text-navy-900 mt-1">0</div></div>
+      <div class="bg-white rounded-2xl p-3.5 border border-slate-200/80 shadow-sm"><div class="text-[11px] font-bold text-slate-500">إجمالي الفواتير</div><div id="statInvoicesSum" class="text-lg font-black text-scoop-600 mt-1">0 ر.ي</div></div>
+      <div class="bg-white rounded-2xl p-3.5 border border-slate-200/80 shadow-sm"><div class="text-[11px] font-bold text-slate-500">مستحقات غير مسوّاة</div><div id="statUnsettledSum" class="text-lg font-black text-amber-600 mt-1">0 ر.ي</div></div>
+      <div class="bg-white rounded-2xl p-3.5 border border-slate-200/80 shadow-sm col-span-2 sm:col-span-1"><div class="text-[11px] font-bold text-slate-500">أجهزة تحت الاشتباه</div><div id="statSuspiciousCount" class="text-xl font-black text-red-600 mt-1">0</div></div>
+    </section>
+
+    <!-- 1) العروض -->
+    <section id="section-offers" class="admin-section space-y-5">
+      <div class="bg-white rounded-3xl p-5 border border-slate-200/80 shadow-sm space-y-4">
+        <div class="flex items-center justify-between flex-wrap gap-2">
+          <h2 id="offerFormTitle" class="text-base font-black text-navy-900">➕ إضافة عرض جديد</h2>
+          <button type="button" onclick="resetOfferForm()" class="text-xs font-extrabold text-slate-500 hover:text-navy-900 bg-slate-100 px-3 py-1.5 rounded-xl">تفريغ النموذج</button>
+        </div>
+        <form onsubmit="saveOfferItem(event)" class="grid grid-cols-1 md:grid-cols-3 gap-3.5">
+          <input type="hidden" id="editOfferId" value="" />
+          <div class="relative" data-admin-dd="offerStore">
+            <label class="block text-xs font-extrabold text-slate-700 mb-1">المتجر *</label>
+            <input type="hidden" id="offerStoreId" value="" />
+            <button type="button" id="ddBtn-offerStore" onclick="toggleAdminDropdown('offerStore')" class="w-full bg-slate-50 hover:bg-slate-100 border border-slate-300 rounded-xl px-3 py-2.5 text-xs font-extrabold text-navy-900 flex items-center justify-between"><span id="ddLabel-offerStore" class="truncate">اختر المتجر...</span><span id="ddArrow-offerStore" class="text-[10px] text-slate-400 transition-transform">▼</span></button>
+            <div id="ddMenu-offerStore" class="hidden absolute right-0 left-0 mt-1.5 bg-white border border-slate-200 rounded-2xl shadow-2xl z-50 max-h-56 overflow-y-auto p-1.5 dropdown-pop"></div>
+          </div>
+          <div class="relative" data-admin-dd="offerCat">
+            <label class="block text-xs font-extrabold text-slate-700 mb-1">القسم *</label>
+            <input type="hidden" id="offerCategoryId" value="" />
+            <button type="button" id="ddBtn-offerCat" onclick="toggleAdminDropdown('offerCat')" class="w-full bg-slate-50 hover:bg-slate-100 border border-slate-300 rounded-xl px-3 py-2.5 text-xs font-extrabold text-navy-900 flex items-center justify-between"><span id="ddLabel-offerCat" class="truncate">اختر القسم...</span><span id="ddArrow-offerCat" class="text-[10px] text-slate-400 transition-transform">▼</span></button>
+            <div id="ddMenu-offerCat" class="hidden absolute right-0 left-0 mt-1.5 bg-white border border-slate-200 rounded-2xl shadow-2xl z-50 max-h-56 overflow-y-auto p-1.5 dropdown-pop"></div>
+          </div>
+          <div><label class="block text-xs font-extrabold text-slate-700 mb-1">عنوان العرض *</label><input type="text" id="offerTitle" required class="w-full bg-slate-50 border border-slate-300 rounded-xl px-3 py-2 text-xs font-bold" /></div>
+          <div><label class="block text-xs font-extrabold text-slate-700 mb-1">السعر الجديد *</label><input type="number" id="offerNewPrice" required min="1" step="any" class="w-full bg-slate-50 border border-slate-300 rounded-xl px-3 py-2 text-xs font-bold" /></div>
+          <div><label class="block text-xs font-extrabold text-slate-700 mb-1">السعر السابق</label><input type="number" id="offerOldPrice" min="0" step="any" class="w-full bg-slate-50 border border-slate-300 rounded-xl px-3 py-2 text-xs font-bold" /></div>
+          <div class="relative" data-admin-dd="offerCurr">
+            <label class="block text-xs font-extrabold text-slate-700 mb-1">العملة</label>
+            <input type="hidden" id="offerCurrency" value="ر.ي" />
+            <button type="button" id="ddBtn-offerCurr" onclick="toggleAdminDropdown('offerCurr')" class="w-full bg-slate-50 hover:bg-slate-100 border border-slate-300 rounded-xl px-3 py-2.5 text-xs font-extrabold text-navy-900 flex items-center justify-between"><span id="ddLabel-offerCurr" class="truncate">ر.ي</span><span id="ddArrow-offerCurr" class="text-[10px] text-slate-400 transition-transform">▼</span></button>
+            <div id="ddMenu-offerCurr" class="hidden absolute right-0 left-0 mt-1.5 bg-white border border-slate-200 rounded-2xl shadow-2xl z-50 p-1.5 dropdown-pop"></div>
+          </div>
+          <div><label class="block text-xs font-extrabold text-slate-700 mb-1">رابط الصورة الرئيسية *</label><input type="url" id="offerImageUrl" required class="w-full bg-slate-50 border border-slate-300 rounded-xl px-3 py-2 text-xs font-bold" /></div>
+          <div><label class="block text-xs font-extrabold text-slate-700 mb-1">صور إضافية</label><input type="text" id="offerGalleryUrls" class="w-full bg-slate-50 border border-slate-300 rounded-xl px-3 py-2 text-xs font-bold" /></div>
+          <div><label class="block text-xs font-extrabold text-slate-700 mb-1">رابط فيديو</label><input type="url" id="offerVideoUrl" class="w-full bg-slate-50 border border-slate-300 rounded-xl px-3 py-2 text-xs font-bold" /></div>
+          <div><label class="block text-xs font-extrabold text-slate-700 mb-1">تاريخ الانتهاء</label><input type="date" id="offerEndDate" class="w-full bg-slate-50 border border-slate-300 rounded-xl px-3 py-2 text-xs font-bold" /></div>
+          <div class="md:col-span-2"><label class="block text-xs font-extrabold text-slate-700 mb-1">وصف العرض</label><input type="text" id="offerDescription" class="w-full bg-slate-50 border border-slate-300 rounded-xl px-3 py-2 text-xs font-bold" /></div>
+          <div class="md:col-span-3 flex items-center justify-between flex-wrap gap-3 pt-1">
+            <label class="flex items-center gap-2 text-xs font-extrabold text-navy-900 cursor-pointer"><input type="checkbox" id="offerIsFeatured" class="w-4 h-4 accent-scoop-500 rounded" /><span>تمييز ضمن العروض المميزة</span></label>
+            <button type="submit" class="bg-scoop-500 hover:bg-scoop-600 text-white font-black text-xs px-6 py-2.5 rounded-xl shadow">💾 حفظ العرض</button>
+          </div>
+        </form>
+      </div>
+      <div class="bg-white rounded-3xl p-5 border border-slate-200/80 shadow-sm space-y-4">
+        <div class="flex items-center justify-between flex-wrap gap-3">
+          <h3 class="text-base font-black text-navy-900">📋 قائمة العروض المنشورة</h3>
+          <input type="text" id="adminOfferSearch" oninput="renderOffersAdminList()" placeholder="ابحث باسم العرض أو المتجر..." class="bg-slate-50 border border-slate-300 rounded-xl px-3 py-2 text-xs font-bold w-64" />
+        </div>
+        <div id="adminOffersList" class="grid grid-cols-1 md:grid-cols-2 gap-3.5"></div>
+      </div>
+    </section>
+
+    <!-- 2) المتاجر -->
+    <section id="section-stores" class="admin-section hidden space-y-5">
+      <div class="bg-white rounded-3xl p-5 border border-slate-200/80 shadow-sm space-y-4">
+        <div class="flex items-center justify-between flex-wrap gap-2">
+          <h2 id="storeFormTitle" class="text-base font-black text-navy-900">➕ إضافة متجر جديد</h2>
+          <button type="button" onclick="resetStoreForm()" class="text-xs font-extrabold text-slate-500 hover:text-navy-900 bg-slate-100 px-3 py-1.5 rounded-xl">تفريغ النموذج</button>
+        </div>
+        <form onsubmit="saveStoreItem(event)" class="grid grid-cols-1 md:grid-cols-3 gap-3.5">
+          <input type="hidden" id="editStoreId" value="" />
+          <div><label class="block text-xs font-extrabold text-slate-700 mb-1">اسم المتجر *</label><input type="text" id="storeNameAr" required class="w-full bg-slate-50 border border-slate-300 rounded-xl px-3 py-2 text-xs font-bold" /></div>
+          <div class="relative" data-admin-dd="storeDistrict">
+            <label class="block text-xs font-extrabold text-slate-700 mb-1">الحي في صنعاء</label>
+            <input type="hidden" id="storeDistrict" value="" />
+            <button type="button" id="ddBtn-storeDistrict" onclick="toggleAdminDropdown('storeDistrict')" class="w-full bg-slate-50 hover:bg-slate-100 border border-slate-300 rounded-xl px-3 py-2.5 text-xs font-extrabold text-navy-900 flex items-center justify-between"><span id="ddLabel-storeDistrict" class="truncate">اختر الحي...</span><span id="ddArrow-storeDistrict" class="text-[10px] text-slate-400 transition-transform">▼</span></button>
+            <div id="ddMenu-storeDistrict" class="hidden absolute right-0 left-0 mt-1.5 bg-white border border-slate-200 rounded-2xl shadow-2xl z-50 max-h-56 overflow-y-auto p-1.5 dropdown-pop"></div>
+          </div>
+          <div><label class="block text-xs font-extrabold text-slate-700 mb-1">العنوان التفصيلي</label><input type="text" id="storeAddressText" class="w-full bg-slate-50 border border-slate-300 rounded-xl px-3 py-2 text-xs font-bold" /></div>
+          <div><label class="block text-xs font-extrabold text-slate-700 mb-1">رقم الواتساب</label><input type="text" id="storeWhatsapp" class="w-full bg-slate-50 border border-slate-300 rounded-xl px-3 py-2 text-xs font-bold" /></div>
+          <div><label class="block text-xs font-extrabold text-slate-700 mb-1">رابط الخريطة</label><input type="url" id="storeMapUrl" class="w-full bg-slate-50 border border-slate-300 rounded-xl px-3 py-2 text-xs font-bold" /></div>
+          <div><label class="block text-xs font-extrabold text-slate-700 mb-1">رمز الكاشير السري (PIN)</label><input type="text" id="storePinCode" maxlength="6" class="w-full bg-slate-50 border border-slate-300 rounded-xl px-3 py-2 text-xs font-black" /></div>
+          <div><label class="block text-xs font-extrabold text-slate-700 mb-1">قيمة الوحدة للنقاط (ر.ي)</label><input type="number" id="storeUnitAmount" min="1" value="1000" class="w-full bg-slate-50 border border-slate-300 rounded-xl px-3 py-2 text-xs font-bold" /></div>
+          <div><label class="block text-xs font-extrabold text-slate-700 mb-1">النقاط لكل وحدة</label><input type="number" id="storePointsPerUnit" min="0.1" step="any" value="1" class="w-full bg-slate-50 border border-slate-300 rounded-xl px-3 py-2 text-xs font-bold" /></div>
+          <div><label class="block text-xs font-extrabold text-slate-700 mb-1">ملاحظة الفروع</label><input type="text" id="storeBranchesNote" class="w-full bg-slate-50 border border-slate-300 rounded-xl px-3 py-2 text-xs font-bold" /></div>
+          <div class="md:col-span-3 flex items-center justify-between flex-wrap gap-3 pt-1">
+            <div class="flex items-center gap-5">
+              <label class="flex items-center gap-2 text-xs font-extrabold text-navy-900 cursor-pointer"><input type="checkbox" id="storeIsVerified" checked class="w-4 h-4 accent-scoop-500 rounded" /><span>متجر موثق ✔</span></label>
+              <label class="flex items-center gap-2 text-xs font-extrabold text-navy-900 cursor-pointer"><input type="checkbox" id="storeIsLoyaltyEnabled" checked class="w-4 h-4 accent-scoop-500 rounded" /><span>تفعيل نظام النقاط والقرعة</span></label>
+            </div>
+            <button type="submit" class="bg-navy-900 hover:bg-navy-800 text-white font-black text-xs px-6 py-2.5 rounded-xl shadow">💾 حفظ المتجر والرمز</button>
+          </div>
+        </form>
+      </div>
+      <div class="bg-white rounded-3xl p-5 border border-slate-200/80 shadow-sm space-y-3.5">
+        <h3 class="text-base font-black text-navy-900">🏪 المتاجر المسجلة وأرقام الكاشير</h3>
+        <div id="adminStoresList" class="grid grid-cols-1 md:grid-cols-2 gap-3.5"></div>
+      </div>
+    </section>
+
+    <!-- 3) الأقسام والأحياء -->
+    <section id="section-taxonomy" class="admin-section hidden grid grid-cols-1 md:grid-cols-2 gap-5">
+      <div class="bg-white rounded-3xl p-5 border border-slate-200/80 shadow-sm space-y-4">
+        <h2 class="text-base font-black text-navy-900">🗂️ إدارة الأقسام</h2>
+        <form onsubmit="addCategoryItem(event)" class="flex items-center gap-2">
+          <input type="text" id="newCatIcon" required maxlength="4" value="🏷️" class="w-14 text-center bg-slate-50 border border-slate-300 rounded-xl py-2 text-sm" />
+          <input type="text" id="newCatName" required placeholder="اسم القسم الجديد..." class="flex-1 bg-slate-50 border border-slate-300 rounded-xl px-3 py-2 text-xs font-bold" />
+          <button type="submit" class="bg-scoop-500 hover:bg-scoop-600 text-white font-black text-xs px-4 py-2 rounded-xl">إضافة</button>
+        </form>
+        <div id="adminCategoriesList" class="space-y-2"></div>
+      </div>
+      <div class="bg-white rounded-3xl p-5 border border-slate-200/80 shadow-sm space-y-4">
+        <h2 class="text-base font-black text-navy-900">📍 إدارة أحياء صنعاء</h2>
+        <form onsubmit="addDistrictItem(event)" class="flex items-center gap-2">
+          <input type="text" id="newDistrictName" required placeholder="اسم الحي الجديد..." class="flex-1 bg-slate-50 border border-slate-300 rounded-xl px-3 py-2 text-xs font-bold" />
+          <button type="submit" class="bg-navy-900 hover:bg-navy-800 text-white font-black text-xs px-4 py-2 rounded-xl">إضافة</button>
+        </form>
+        <div id="adminDistrictsList" class="space-y-2"></div>
+      </div>
+    </section>
+
+    <!-- 4) المشتريات والتسويات -->
+    <section id="section-purchases" class="admin-section hidden space-y-5">
+      <div class="bg-white rounded-3xl p-5 border border-slate-200/80 shadow-sm space-y-4">
+        <div>
+          <h2 class="text-base font-black text-navy-900">💰 التسويات المالية مع المتاجر</h2>
+          <p class="text-xs text-slate-500 font-semibold mt-0.5">حدد الفواتير المطلوب تسويتها أو سوِّ الكل مع إصدار سند رسمي</p>
+        </div>
+        <div id="settlementsCardsGrid" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3.5"></div>
+      </div>
+
+      <!-- سجل التسويات السابقة وإعادة الطباعة -->
+      <div class="bg-white rounded-3xl p-5 border border-slate-200/80 shadow-sm space-y-3.5">
+        <div>
+          <h3 class="text-base font-black text-navy-900">📜 سجل التسويات السابقة (إعادة طباعة السند)</h3>
+          <p class="text-xs text-slate-500 font-semibold mt-0.5">إذا أغلقت السند دون طباعة يمكنك إعادة فتحه وطباعته في أي وقت</p>
+        </div>
+        <div id="settlementsHistoryContainer" class="space-y-2.5"></div>
+      </div>
+
+      <div class="bg-white rounded-3xl p-5 border border-slate-200/80 shadow-sm space-y-4">
+        <div class="flex items-center justify-between flex-wrap gap-3">
+          <h2 class="text-base font-black text-navy-900">🧾 تقرير المشتريات المؤكدة</h2>
+          <div class="flex items-center gap-2 flex-wrap">
+            <div class="relative min-w-[165px]" data-admin-dd="fltStore"><input type="hidden" id="filterPurchaseStore" value="all" /><button type="button" id="ddBtn-fltStore" onclick="toggleAdminDropdown('fltStore')" class="w-full bg-slate-50 hover:bg-slate-100 border border-slate-300 rounded-xl px-3 py-2 text-xs font-extrabold text-navy-900 flex items-center justify-between gap-2"><span id="ddLabel-fltStore" class="truncate">كل المتاجر</span><span id="ddArrow-fltStore" class="text-[10px] text-slate-400 transition-transform">▼</span></button><div id="ddMenu-fltStore" class="hidden absolute left-0 mt-1.5 w-56 bg-white border border-slate-200 rounded-2xl shadow-2xl z-50 max-h-60 overflow-y-auto p-1.5 dropdown-pop"></div></div>
+            <div class="relative min-w-[140px]" data-admin-dd="fltPeriod"><input type="hidden" id="filterPurchasePeriod" value="all" /><button type="button" id="ddBtn-fltPeriod" onclick="toggleAdminDropdown('fltPeriod')" class="w-full bg-slate-50 hover:bg-slate-100 border border-slate-300 rounded-xl px-3 py-2 text-xs font-extrabold text-navy-900 flex items-center justify-between gap-2"><span id="ddLabel-fltPeriod" class="truncate">كل الفترات</span><span id="ddArrow-fltPeriod" class="text-[10px] text-slate-400 transition-transform">▼</span></button><div id="ddMenu-fltPeriod" class="hidden absolute left-0 mt-1.5 w-48 bg-white border border-slate-200 rounded-2xl shadow-2xl z-50 p-1.5 dropdown-pop"></div></div>
+            <div class="relative min-w-[140px]" data-admin-dd="fltSettled"><input type="hidden" id="filterPurchaseSettled" value="all" /><button type="button" id="ddBtn-fltSettled" onclick="toggleAdminDropdown('fltSettled')" class="w-full bg-slate-50 hover:bg-slate-100 border border-slate-300 rounded-xl px-3 py-2 text-xs font-extrabold text-navy-900 flex items-center justify-between gap-2"><span id="ddLabel-fltSettled" class="truncate">كل الحالات</span><span id="ddArrow-fltSettled" class="text-[10px] text-slate-400 transition-transform">▼</span></button><div id="ddMenu-fltSettled" class="hidden absolute left-0 mt-1.5 w-48 bg-white border border-slate-200 rounded-2xl shadow-2xl z-50 p-1.5 dropdown-pop"></div></div>
+          </div>
+        </div>
+        <div id="purchasesFilterSummary" class="bg-slate-50 border border-slate-200/70 rounded-2xl px-4 py-2.5 text-xs font-extrabold text-navy-900 flex items-center justify-between flex-wrap gap-2"></div>
+        <div class="overflow-x-auto">
+          <table class="w-full text-right border-collapse text-xs">
+            <thead><tr class="border-b border-slate-200 text-slate-500 font-extrabold"><th class="py-2.5 px-3">التاريخ</th><th class="py-2.5 px-3">المتجر</th><th class="py-2.5 px-3">قيمة الفاتورة</th><th class="py-2.5 px-3">النقاط</th><th class="py-2.5 px-3">معرف الجهاز</th><th class="py-2.5 px-3">الحالة</th></tr></thead>
+            <tbody id="purchasesTableBody" class="divide-y divide-slate-100"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- 5) القرعة والمطالبات والمكافآت التشجيعية -->
+    <section id="section-draws" class="admin-section hidden space-y-5">
+      <div class="bg-white rounded-3xl p-5 border border-slate-200/80 shadow-sm space-y-4">
+        <div class="flex items-center justify-between flex-wrap gap-2">
+          <div><h2 class="text-base font-black text-navy-900">🎟️ إدارة دورات القرعة والسحب</h2><p class="text-xs text-slate-500 font-semibold mt-0.5">إنشاء دورة قرعة جديدة أو سحب تذكرة فائزة للدورة النشطة</p></div>
+          <div class="flex items-center gap-2 flex-wrap">
+            <button type="button" onclick="pickRandomWinnerForActiveDraw()" class="bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-black px-4 py-2.5 rounded-xl shadow">🎲 اختيار فائز عشوائي للدورة الحالية</button>
+            <button type="button" id="closeActiveDrawBtn" onclick="closeActiveLoyaltyDraw()" class="bg-red-600 hover:bg-red-700 text-white text-xs font-black px-4 py-2.5 rounded-xl shadow">🔒 إنهاء وإغلاق الدورة</button>
+          </div>
+        </div>
+        <form onsubmit="createNewLoyaltyDraw(event)" class="grid grid-cols-1 sm:grid-cols-4 gap-3 pt-2">
+          <input type="text" id="newDrawCode" required placeholder="رمز الدورة (مثال: D02)" class="bg-slate-50 border border-slate-300 rounded-xl px-3 py-2 text-xs font-bold" />
+          <input type="text" id="newDrawTitle" required placeholder="عنوان القرعة" class="bg-slate-50 border border-slate-300 rounded-xl px-3 py-2 text-xs font-bold" />
+          <input type="number" id="newDrawThreshold" required min="1000" value="50000" class="bg-slate-50 border border-slate-300 rounded-xl px-3 py-2 text-xs font-bold" />
+          <button type="submit" class="bg-navy-900 hover:bg-navy-800 text-white text-xs font-black px-4 py-2.5 rounded-xl">➕ بدء دورة جديدة</button>
+        </form>
+        <div id="activeDrawSummaryBox" class="bg-scoop-50 border border-orange-200 rounded-2xl p-3.5 text-xs font-extrabold text-navy-900"></div>
+      </div>
+
+      <div class="bg-white rounded-3xl p-5 border border-slate-200/80 shadow-sm space-y-3">
+        <h3 class="text-sm font-black text-navy-900">🎫 تذاكر المشتركين في القرعة</h3>
+        <div class="overflow-x-auto">
+          <table class="w-full text-right border-collapse text-xs">
+            <thead><tr class="border-b border-slate-200 text-slate-500 font-extrabold"><th class="py-2.5 px-3">رقم التذكرة</th><th class="py-2.5 px-3">معرف الجهاز</th><th class="py-2.5 px-3">نوع الجهاز</th><th class="py-2.5 px-3">الحالة</th><th class="py-2.5 px-3">إجراء</th></tr></thead>
+            <tbody id="drawTicketsBody" class="divide-y divide-slate-100"></tbody>
+          </table>
+        </div>
+      </div>
+
+      <!-- أكثر الأجهزة تفاعلاً (يشمل من لم يحقق حد القرعة) -->
+      <div class="bg-white rounded-3xl p-5 border border-slate-200/80 shadow-sm space-y-3">
+        <div>
+          <h3 class="text-sm font-black text-navy-900">📱 أكثر الأجهزة تفاعلاً (يشمل خارج القرعة)</h3>
+          <p class="text-[11px] text-slate-500 font-semibold mt-0.5">اضغط «منح تشجيعية» لتعبئة معرّف الجهاز تلقائياً في النموذج بالأسفل</p>
+        </div>
+        <div id="engagedDevicesContainer" class="grid grid-cols-1 md:grid-cols-2 gap-2.5"></div>
+      </div>
+
+      <div class="bg-white rounded-3xl p-5 border border-slate-200/80 shadow-sm space-y-4">
+        <div class="flex items-center justify-between flex-wrap gap-3">
+          <div>
+            <h3 class="text-sm font-black text-navy-900">✨ المكافآت والمطالبات (القرعة الشهرية + التشجيعية)</h3>
+            <p class="text-[11px] text-slate-500 font-semibold mt-0.5">منح مكافأة تشجيعية من منصة سكوب صنعاء لأي مشترك متفاعل في أي وقت</p>
+          </div>
+          <div class="relative min-w-[175px]" data-admin-dd="fltRewardType">
+            <input type="hidden" id="filterRewardType" value="all" />
+            <button type="button" id="ddBtn-fltRewardType" onclick="toggleAdminDropdown('fltRewardType')" class="w-full bg-slate-50 hover:bg-slate-100 border border-slate-300 rounded-xl px-3 py-2 text-xs font-extrabold text-navy-900 flex items-center justify-between gap-2"><span id="ddLabel-fltRewardType" class="truncate">كل المكافآت</span><span id="ddArrow-fltRewardType" class="text-[10px] text-slate-400 transition-transform">▼</span></button>
+            <div id="ddMenu-fltRewardType" class="hidden absolute left-0 mt-1.5 w-52 bg-white border border-slate-200 rounded-2xl shadow-2xl z-50 p-1.5 dropdown-pop"></div>
+          </div>
+        </div>
+        <form onsubmit="grantEncouragementReward(event)" class="bg-amber-50/70 border border-amber-200 rounded-2xl p-3.5 grid grid-cols-1 sm:grid-cols-4 gap-2.5">
+          <input type="text" id="encDeviceId" required placeholder="معرف جهاز المشترك" class="bg-white border border-slate-300 rounded-xl px-3 py-2 text-xs font-mono font-bold" />
+          <input type="text" id="encDeviceType" placeholder="نوع الجهاز (اختياري)" class="bg-white border border-slate-300 rounded-xl px-3 py-2 text-xs font-bold" />
+          <input type="text" id="encTitle" value="مكافأة تشجيعية من منصة سكوب صنعاء" required class="bg-white border border-slate-300 rounded-xl px-3 py-2 text-xs font-bold" />
+          <button type="submit" class="bg-amber-600 hover:bg-amber-700 text-white text-xs font-black px-4 py-2 rounded-xl">🎁 منح وتسليم مكافأة تشجيعية</button>
+        </form>
+        <div id="redemptionsListContainer" class="space-y-2.5"></div>
+      </div>
+    </section>
+
+    <!-- 6) الأمان -->
+    <section id="section-security" class="admin-section hidden bg-white rounded-3xl p-5 border border-slate-200/80 shadow-sm space-y-4">
+      <div><h2 class="text-base font-black text-navy-900">🛡️ مراقبة الاشتباه وإغلاق نافذة الشراء</h2><p class="text-xs text-slate-500 font-semibold mt-0.5">إغلاق نافذة الشراء على أي جهاز للمدة المطلوبة أو فك الإغلاق.</p></div>
+      <div id="suspiciousDevicesList" class="space-y-3"></div>
+    </section>
+  </main>
+
+  <!-- نافذة السند الرسمي -->
+  <div id="voucherModal" class="hidden fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4 overflow-y-auto">
+    <div id="voucherPrintable" class="bg-white w-full max-w-2xl rounded-3xl shadow-2xl border border-slate-200 p-6 space-y-5 my-auto">
+      <div class="flex items-start justify-between gap-4 border-b border-slate-200 pb-4">
+        <div>
+          <div class="inline-flex items-center gap-2 bg-scoop-50 text-scoop-600 px-3 py-1 rounded-full text-[11px] font-black">S منصة سكوب صنعاء • سند رسمي</div>
+          <h3 id="voucherTitle" class="text-lg font-black text-navy-900 mt-2">سند تسوية مالية</h3>
+          <p id="voucherMeta" class="text-xs text-slate-500 font-bold mt-0.5"></p>
+        </div>
+        <div class="text-left text-xs font-extrabold text-slate-600">
+          <div>رقم السند: <span id="voucherCode" class="font-mono text-navy-900"></span></div>
+          <div class="mt-1">التاريخ: <span id="voucherDate" class="text-navy-900"></span></div>
+        </div>
+      </div>
+      <div id="voucherBody" class="space-y-3 text-xs"></div>
+      <div class="no-print flex items-center justify-end gap-2 pt-3 border-t border-slate-200">
+        <button type="button" onclick="window.print()" class="bg-navy-900 hover:bg-navy-800 text-white text-xs font-black px-4 py-2.5 rounded-xl">🖨️ طباعة / حفظ PDF</button>
+        <button type="button" onclick="copyVoucherSummary()" class="bg-slate-100 hover:bg-slate-200 text-navy-900 text-xs font-extrabold px-4 py-2.5 rounded-xl">📋 نسخ الملخص</button>
+        <button type="button" onclick="closeVoucherModal()" class="bg-red-50 hover:bg-red-100 text-red-700 text-xs font-extrabold px-4 py-2.5 rounded-xl">إغلاق</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const SUPABASE_URL = 'https://orkztamlclzivhfqgzcb.supabase.co';
+    const SUPABASE_ANON_KEY = 'sb_publishable_hhblMQUjN2UeAH9ym8cIZw_wO4IB9Ln';
+    const db = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+
+    let adminOffers = [], adminStores = [], adminCategories = [], adminDistricts = [], adminPins = [];
+    let adminPurchases = [], adminDraws = [], adminTickets = [], adminRedemptions = [], adminBlocks = [];
+    let openAdminDdKey = null;
+    let selectedSettlementIds = new Map();
+    let settlementHistoryGroups = new Map();
+    let lastVoucherText = '';
+
+    const PERIOD_OPTIONS = [
+      { value: 'all', label: 'كل الفترات' }, { value: 'today', label: 'اليوم' },
+      { value: '7d', label: 'آخر 7 أيام' }, { value: '30d', label: 'آخر 30 يوماً' }
+    ];
+    const SETTLED_OPTIONS = [
+      { value: 'all', label: 'كل الحالات' }, { value: 'unsettled', label: 'غير مسوّاة' }, { value: 'settled', label: 'تمت التسوية' }
+    ];
+    const CURRENCY_OPTIONS = [
+      { value: 'ر.ي', label: 'ر.ي' }, { value: '$', label: '$' }, { value: 'ر.س', label: 'ر.س' }
+    ];
+    const REWARD_TYPE_OPTIONS = [
+      { value: 'all', label: 'كل المكافآت' }, { value: 'draw', label: 'فائزو القرعة الشهرية' }, { value: 'encouragement', label: 'المكافآت التشجيعية' }
+    ];
+
+    function closeAllAdminDropdowns() {
+      document.querySelectorAll('[id^="ddMenu-"]').forEach(el => el.classList.add('hidden'));
+      document.querySelectorAll('[id^="ddArrow-"]').forEach(el => el.classList.remove('rotate-180'));
+      openAdminDdKey = null;
+    }
+    function toggleAdminDropdown(key) {
+      const same = openAdminDdKey === key;
+      closeAllAdminDropdowns();
+      if (same) return;
+      const menu = document.getElementById(`ddMenu-${key}`);
+      const arrow = document.getElementById(`ddArrow-${key}`);
+      if (menu) { menu.classList.remove('hidden'); if (arrow) arrow.classList.add('rotate-180'); openAdminDdKey = key; }
+    }
+    document.addEventListener('click', (e) => { if (!e.target.closest('[data-admin-dd]')) closeAllAdminDropdowns(); });
+
+    function buildCustomDropdown(key, inputId, options, onSelectCallback) {
+      const hiddenEl = document.getElementById(inputId), labelEl = document.getElementById(`ddLabel-${key}`), menuEl = document.getElementById(`ddMenu-${key}`);
+      if (!hiddenEl || !labelEl || !menuEl) return;
+      const curVal = hiddenEl.value || (options[0]?.value ?? '');
+      hiddenEl.value = curVal;
+      const active = options.find(o => String(o.value) === String(curVal)) || options[0];
+      labelEl.textContent = active ? active.label : 'اختر...';
+      menuEl.innerHTML = options.map(opt => {
+        const isSel = String(opt.value) === String(curVal);
+        const safeVal = String(opt.value).replace(/\\/g, '\\\\').replace(/'/g, "\\'");
+        return `<button type="button" onclick="${onSelectCallback}('${safeVal}')" class="w-full text-right px-3 py-2 rounded-xl text-xs font-bold flex items-center justify-between transition ${isSel ? 'bg-scoop-50 text-scoop-600 font-black' : 'text-slate-700 hover:bg-slate-100'}"><span>${opt.label}</span>${isSel ? '<span class="text-scoop-500">✓</span>' : ''}</button>`;
+      }).join('');
+    }
+
+    function rebuildAllAdminDropdowns() {
+      const storeOpts = adminStores.map(s => ({ value: s.id, label: `🏪 ${s.name_ar}${s.district ? ` (${s.district})` : ''}` }));
+      if (!document.getElementById('offerStoreId').value && storeOpts[0]) document.getElementById('offerStoreId').value = storeOpts[0].value;
+      buildCustomDropdown('offerStore', 'offerStoreId', storeOpts.length ? storeOpts : [{ value: '', label: 'لا توجد متاجر' }], 'onPickOfferStore');
+      const catOpts = adminCategories.map(c => ({ value: c.id, label: `${c.icon || '🏷️'} ${c.name_ar}` }));
+      if (!document.getElementById('offerCategoryId').value && catOpts[0]) document.getElementById('offerCategoryId').value = catOpts[0].value;
+      buildCustomDropdown('offerCat', 'offerCategoryId', catOpts.length ? catOpts : [{ value: '', label: 'لا توجد أقسام' }], 'onPickOfferCat');
+      buildCustomDropdown('offerCurr', 'offerCurrency', CURRENCY_OPTIONS, 'onPickOfferCurr');
+      const distOpts = [{ value: '', label: 'بدون تحديد حي' }, ...adminDistricts.map(d => ({ value: d.name_ar, label: `📍 ${d.name_ar}` }))];
+      buildCustomDropdown('storeDistrict', 'storeDistrict', distOpts, 'onPickStoreDistrict');
+      buildCustomDropdown('fltStore', 'filterPurchaseStore', [{ value: 'all', label: 'كل المتاجر' }, ...storeOpts], 'onPickFltStore');
+      buildCustomDropdown('fltPeriod', 'filterPurchasePeriod', PERIOD_OPTIONS, 'onPickFltPeriod');
+      buildCustomDropdown('fltSettled', 'filterPurchaseSettled', SETTLED_OPTIONS, 'onPickFltSettled');
+      buildCustomDropdown('fltRewardType', 'filterRewardType', REWARD_TYPE_OPTIONS, 'onPickFltRewardType');
+    }
+
+    function onPickOfferStore(v) { document.getElementById('offerStoreId').value = v; closeAllAdminDropdowns(); rebuildAllAdminDropdowns(); }
+    function onPickOfferCat(v) { document.getElementById('offerCategoryId').value = v; closeAllAdminDropdowns(); rebuildAllAdminDropdowns(); }
+    function onPickOfferCurr(v) { document.getElementById('offerCurrency').value = v; closeAllAdminDropdowns(); rebuildAllAdminDropdowns(); }
+    function onPickStoreDistrict(v) { document.getElementById('storeDistrict').value = v; closeAllAdminDropdowns(); rebuildAllAdminDropdowns(); }
+    function onPickFltStore(v) { document.getElementById('filterPurchaseStore').value = v; closeAllAdminDropdowns(); rebuildAllAdminDropdowns(); renderPurchasesTable(); }
+    function onPickFltPeriod(v) { document.getElementById('filterPurchasePeriod').value = v; closeAllAdminDropdowns(); rebuildAllAdminDropdowns(); renderPurchasesTable(); }
+    function onPickFltSettled(v) { document.getElementById('filterPurchaseSettled').value = v; closeAllAdminDropdowns(); rebuildAllAdminDropdowns(); renderPurchasesTable(); }
+    function onPickFltRewardType(v) { document.getElementById('filterRewardType').value = v; closeAllAdminDropdowns(); rebuildAllAdminDropdowns(); renderRedemptionsSection(); }
+
+    function showAdminToast(msg) {
+      const el = document.getElementById('adminToast');
+      if (!el) return;
+      el.textContent = msg; el.classList.remove('hidden');
+      setTimeout(() => el.classList.add('hidden'), 2800);
+    }
+    function fmtNum(n) { return Number(n || 0).toLocaleString('en-US'); }
+    function copyText(val) { navigator.clipboard?.writeText(String(val || '')); showAdminToast('تم النسخ ✅'); }
+
+    function switchAdminTab(tab) {
+      document.querySelectorAll('.admin-section').forEach(sec => sec.classList.add('hidden'));
+      document.getElementById(`section-${tab}`)?.classList.remove('hidden');
+      document.querySelectorAll('.admin-tab-btn').forEach(btn => {
+        btn.classList.remove('bg-scoop-500', 'text-white', 'font-black');
+        btn.classList.add('bg-navy-800', 'text-slate-300', 'font-bold');
+      });
+      const activeBtn = document.getElementById(`tab-${tab}`);
+      if (activeBtn) { activeBtn.classList.remove('bg-navy-800', 'text-slate-300', 'font-bold'); activeBtn.classList.add('bg-scoop-500', 'text-white', 'font-black'); }
+    }
+
+    async function refreshAllAdminData() {
+      await Promise.all([
+        db.from('offers').select('*, stores(name_ar, district), categories(name_ar, icon)').order('created_at', { ascending: false }).then(r => adminOffers = r.data || []),
+        db.from('stores').select('*').order('name_ar', { ascending: true }).then(r => adminStores = r.data || []),
+        db.from('store_pins').select('*').then(r => adminPins = r.data || []),
+        db.from('categories').select('*').order('sort_order', { ascending: true }).then(r => adminCategories = r.data || []),
+        db.from('districts').select('*').order('sort_order', { ascending: true }).then(r => adminDistricts = r.data || []),
+        db.from('confirmed_purchases').select('*, stores(name_ar, district)').order('created_at', { ascending: false }).limit(500).then(r => adminPurchases = r.data || []),
+        db.from('loyalty_draws').select('*').order('created_at', { ascending: false }).then(r => adminDraws = r.data || []),
+        db.from('draw_tickets').select('*').order('created_at', { ascending: false }).limit(300).then(r => adminTickets = r.data || []),
+        db.from('reward_redemptions').select('*').order('created_at', { ascending: false }).limit(150).then(r => adminRedemptions = r.data || []),
+        db.from('device_purchase_blocks').select('*').order('updated_at', { ascending: false }).then(r => adminBlocks = r.data || [])
+      ]);
+      rebuildAllAdminDropdowns();
+      updateTopStats();
+      renderOffersAdminList();
+      renderStoresAdminList();
+      renderTaxonomyLists();
+      renderSettlementsCards();
+      renderSettlementsHistory();
+      renderPurchasesTable();
+      renderDrawsSection();
+      renderEngagedDevicesSection();
+      renderRedemptionsSection();
+      renderSecuritySection();
+    }
+
+    function updateTopStats() {
+      const totalInvoices = adminPurchases.reduce((s, p) => s + Number(p.invoice_amount || 0), 0);
+      const unsettledSum = adminPurchases.filter(p => !p.is_settled).reduce((s, p) => s + Number(p.invoice_amount || 0), 0);
+      const suspCount = adminBlocks.filter(b => b.is_suspicious || Number(b.total_failed_attempts || 0) > 0).length;
+      document.getElementById('statOffersCount').textContent = fmtNum(adminOffers.length);
+      document.getElementById('statPurchasesCount').textContent = fmtNum(adminPurchases.length);
+      document.getElementById('statInvoicesSum').textContent = `${fmtNum(totalInvoices)} ر.ي`;
+      document.getElementById('statUnsettledSum').textContent = `${fmtNum(unsettledSum)} ر.ي`;
+      document.getElementById('statSuspiciousCount').textContent = fmtNum(suspCount);
+    }
+
+    function resetOfferForm() {
+      ['editOfferId','offerTitle','offerNewPrice','offerOldPrice','offerImageUrl','offerGalleryUrls','offerVideoUrl','offerEndDate','offerDescription'].forEach(id => document.getElementById(id).value = '');
+      document.getElementById('offerFormTitle').textContent = '➕ إضافة عرض جديد';
+      document.getElementById('offerIsFeatured').checked = false;
+    }
+    function editOfferItem(id) {
+      const o = adminOffers.find(item => String(item.id) === String(id)); if (!o) return;
+      document.getElementById('editOfferId').value = o.id;
+      document.getElementById('offerFormTitle').textContent = '✏️ تعديل العرض';
+      document.getElementById('offerStoreId').value = o.store_id || '';
+      document.getElementById('offerCategoryId').value = o.category_id || '';
+      document.getElementById('offerTitle').value = o.title || '';
+      document.getElementById('offerNewPrice').value = o.new_price || '';
+      document.getElementById('offerOldPrice').value = o.old_price || '';
+      document.getElementById('offerCurrency').value = o.currency || 'ر.ي';
+      document.getElementById('offerImageUrl').value = o.image_url || '';
+      document.getElementById('offerGalleryUrls').value = Array.isArray(o.gallery_urls) ? o.gallery_urls.join(', ') : '';
+      document.getElementById('offerVideoUrl').value = o.video_url || '';
+      document.getElementById('offerEndDate').value = o.end_date || '';
+      document.getElementById('offerDescription').value = o.description || '';
+      document.getElementById('offerIsFeatured').checked = Boolean(o.is_featured);
+      rebuildAllAdminDropdowns(); window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+    async function saveOfferItem(e) {
+      e.preventDefault();
+      const editId = document.getElementById('editOfferId').value;
+      const galleryRaw = document.getElementById('offerGalleryUrls').value.trim();
+      const payload = {
+        store_id: document.getElementById('offerStoreId').value || null,
+        category_id: document.getElementById('offerCategoryId').value || null,
+        title: document.getElementById('offerTitle').value.trim(),
+        new_price: Number(document.getElementById('offerNewPrice').value),
+        old_price: document.getElementById('offerOldPrice').value ? Number(document.getElementById('offerOldPrice').value) : null,
+        currency: document.getElementById('offerCurrency').value || 'ر.ي',
+        image_url: document.getElementById('offerImageUrl').value.trim(),
+        gallery_urls: galleryRaw ? galleryRaw.split(',').map(s => s.trim()).filter(Boolean) : [],
+        video_url: document.getElementById('offerVideoUrl').value.trim() || null,
+        end_date: document.getElementById('offerEndDate').value || null,
+        description: document.getElementById('offerDescription').value.trim() || null,
+        is_featured: document.getElementById('offerIsFeatured').checked
+      };
+      const res = editId ? await db.from('offers').update(payload).eq('id', editId) : await db.from('offers').insert([payload]);
+      if (res.error) { showAdminToast('تعذر حفظ العرض'); return; }
+      showAdminToast('تم حفظ العرض ✅'); resetOfferForm(); await refreshAllAdminData();
+    }
+    async function deleteOfferItem(id) { await db.from('offers').delete().eq('id', id); showAdminToast('تم حذف العرض ✅'); await refreshAllAdminData(); }
+    function renderOffersAdminList() {
+      const container = document.getElementById('adminOffersList');
+      const q = (document.getElementById('adminOfferSearch')?.value || '').trim().toLowerCase();
+      const list = adminOffers.filter(o => !q || (o.title || '').toLowerCase().includes(q) || (o.stores?.name_ar || '').toLowerCase().includes(q));
+      container.innerHTML = list.length ? list.map(o => `
+        <div class="bg-slate-50 border border-slate-200 rounded-2xl p-3.5 flex items-center justify-between gap-3">
+          <div class="flex items-center gap-3 min-w-0">
+            <img src="${o.image_url}" alt="${o.title}" class="w-14 h-14 rounded-xl object-cover shrink-0 bg-slate-200" />
+            <div class="min-w-0"><div class="font-black text-xs text-navy-900 truncate">${o.title}</div><div class="text-[11px] text-slate-500 font-bold truncate">🏪 ${o.stores?.name_ar || '-'} • ${fmtNum(o.new_price)} ${o.currency || 'ر.ي'}</div></div>
+          </div>
+          <div class="flex items-center gap-1.5 shrink-0">
+            <button type="button" onclick="editOfferItem('${o.id}')" class="bg-navy-900 text-white text-[11px] font-extrabold px-2.5 py-1.5 rounded-xl">تعديل</button>
+            <button type="button" onclick="deleteOfferItem('${o.id}')" class="bg-red-100 text-red-700 text-[11px] font-extrabold px-2.5 py-1.5 rounded-xl">حذف</button>
+          </div>
+        </div>
+      `).join('') : '<div class="col-span-full text-center py-6 text-xs font-bold text-slate-400">لا توجد عروض</div>';
+    }
+
+    function resetStoreForm() {
+      ['editStoreId','storeNameAr','storeDistrict','storeAddressText','storeWhatsapp','storeMapUrl','storePinCode','storeBranchesNote'].forEach(id => document.getElementById(id).value = '');
+      document.getElementById('storeFormTitle').textContent = '➕ إضافة متجر جديد';
+      document.getElementById('storeUnitAmount').value = '1000'; document.getElementById('storePointsPerUnit').value = '1';
+      document.getElementById('storeIsVerified').checked = true; document.getElementById('storeIsLoyaltyEnabled').checked = true;
+      rebuildAllAdminDropdowns();
+    }
+    function editStoreItem(id) {
+      const s = adminStores.find(item => String(item.id) === String(id)); if (!s) return;
+      const pinObj = adminPins.find(p => String(p.store_id) === String(s.id));
+      document.getElementById('editStoreId').value = s.id; document.getElementById('storeFormTitle').textContent = '✏️ تعديل المتجر والرمز';
+      document.getElementById('storeNameAr').value = s.name_ar || ''; document.getElementById('storeDistrict').value = s.district || '';
+      document.getElementById('storeAddressText').value = s.address_text || ''; document.getElementById('storeWhatsapp').value = s.whatsapp || '';
+      document.getElementById('storeMapUrl').value = s.map_url || ''; document.getElementById('storePinCode').value = pinObj?.pin_code || '';
+      document.getElementById('storeUnitAmount').value = s.unit_amount || 1000; document.getElementById('storePointsPerUnit').value = s.points_per_unit || 1;
+      document.getElementById('storeBranchesNote').value = s.branches_note || '';
+      document.getElementById('storeIsVerified').checked = Boolean(s.is_verified); document.getElementById('storeIsLoyaltyEnabled').checked = s.is_loyalty_enabled !== false;
+      rebuildAllAdminDropdowns(); window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+    async function saveStoreItem(e) {
+      e.preventDefault();
+      const editId = document.getElementById('editStoreId').value, pinVal = document.getElementById('storePinCode').value.trim();
+      const payload = {
+        name_ar: document.getElementById('storeNameAr').value.trim(), district: document.getElementById('storeDistrict').value.trim() || null,
+        address_text: document.getElementById('storeAddressText').value.trim() || null, whatsapp: document.getElementById('storeWhatsapp').value.trim() || null,
+        map_url: document.getElementById('storeMapUrl').value.trim() || null, unit_amount: Number(document.getElementById('storeUnitAmount').value || 1000),
+        points_per_unit: Number(document.getElementById('storePointsPerUnit').value || 1), branches_note: document.getElementById('storeBranchesNote').value.trim() || null,
+        is_verified: document.getElementById('storeIsVerified').checked, is_loyalty_enabled: document.getElementById('storeIsLoyaltyEnabled').checked
+      };
+      let storeId = editId;
+      if (editId) { const { error } = await db.from('stores').update(payload).eq('id', editId); if (error) { showAdminToast('تعذر تحديث المتجر'); return; } }
+      else { const { data, error } = await db.from('stores').insert([payload]).select('id').single(); if (error || !data) { showAdminToast('تعذر إضافة المتجر'); return; } storeId = data.id; }
+      if (pinVal && storeId) {
+        const ex = adminPins.find(p => String(p.store_id) === String(storeId));
+        if (ex) await db.from('store_pins').update({ pin_code: pinVal, updated_at: new Date().toISOString() }).eq('store_id', storeId);
+        else await db.from('store_pins').insert([{ store_id: storeId, pin_code: pinVal, updated_at: new Date().toISOString() }]);
+      }
+      showAdminToast('تم حفظ المتجر ✅'); resetStoreForm(); await refreshAllAdminData();
+    }
+    async function deleteStoreItem(id) { await db.from('stores').delete().eq('id', id); showAdminToast('تم حذف المتجر ✅'); await refreshAllAdminData(); }
+    function renderStoresAdminList() {
+      const container = document.getElementById('adminStoresList');
+      container.innerHTML = adminStores.map(s => {
+        const pinObj = adminPins.find(p => String(p.store_id) === String(s.id));
+        return `<div class="bg-slate-50 border border-slate-200 rounded-2xl p-4 flex items-center justify-between gap-3"><div><div class="font-black text-sm text-navy-900">🏪 ${s.name_ar}</div><div class="text-[11px] text-slate-600 font-bold">PIN: <span class="font-mono text-scoop-600">${pinObj?.pin_code || '-'}</span> • الولاء: ${s.is_loyalty_enabled !== false ? 'مفعل' : 'متوقف'}</div></div><div class="flex items-center gap-1.5"><button type="button" onclick="editStoreItem('${s.id}')" class="bg-navy-900 text-white text-[11px] font-extrabold px-2.5 py-1.5 rounded-xl">تعديل</button><button type="button" onclick="deleteStoreItem('${s.id}')" class="bg-red-100 text-red-700 text-[11px] font-extrabold px-2.5 py-1.5 rounded-xl">حذف</button></div></div>`;
+      }).join('');
+    }
+
+    async function addCategoryItem(e) { e.preventDefault(); await db.from('categories').insert([{ icon: document.getElementById('newCatIcon').value.trim() || '🏷️', name_ar: document.getElementById('newCatName').value.trim(), sort_order: adminCategories.length + 1 }]); document.getElementById('newCatName').value = ''; showAdminToast('تم إضافة القسم ✅'); await refreshAllAdminData(); }
+    async function editCategoryItem(id) {
+      const cat = adminCategories.find(c => String(c.id) === String(id)); if (!cat) return;
+      const newName = prompt('تعديل اسم القسم:', cat.name_ar || ''); if (newName === null || !newName.trim()) return;
+      const newIcon = prompt('تعديل أيقونة القسم:', cat.icon || '🏷️');
+      await db.from('categories').update({ name_ar: newName.trim(), icon: (newIcon || cat.icon || '🏷️').trim() }).eq('id', id);
+      showAdminToast('تم تعديل القسم ✅'); await refreshAllAdminData();
+    }
+    async function deleteCategoryItem(id) { await db.from('categories').delete().eq('id', id); showAdminToast('تم حذف القسم ✅'); await refreshAllAdminData(); }
+    async function addDistrictItem(e) { e.preventDefault(); await db.from('districts').insert([{ name_ar: document.getElementById('newDistrictName').value.trim(), sort_order: adminDistricts.length + 1 }]); document.getElementById('newDistrictName').value = ''; showAdminToast('تم إضافة الحي ✅'); await refreshAllAdminData(); }
+    async function deleteDistrictItem(id) { await db.from('districts').delete().eq('id', id); showAdminToast('تم حذف الحي ✅'); await refreshAllAdminData(); }
+    function renderTaxonomyLists() {
+      document.getElementById('adminCategoriesList').innerHTML = adminCategories.map(c => `<div class="bg-slate-50 border border-slate-200 rounded-xl px-3.5 py-2 flex items-center justify-between text-xs font-bold"><span>${c.icon || '🏷️'} ${c.name_ar}</span><div class="flex items-center gap-2.5"><button type="button" onclick="editCategoryItem('${c.id}')" class="text-navy-900 hover:underline font-extrabold">تعديل</button><button type="button" onclick="deleteCategoryItem('${c.id}')" class="text-red-600 hover:underline font-extrabold">حذف</button></div></div>`).join('');
+      document.getElementById('adminDistrictsList').innerHTML = adminDistricts.map(d => `<div class="bg-slate-50 border border-slate-200 rounded-xl px-3.5 py-2 flex items-center justify-between text-xs font-bold"><span>📍 ${d.name_ar}</span><button type="button" onclick="deleteDistrictItem('${d.id}')" class="text-red-600 hover:underline font-extrabold">حذف</button></div>`).join('');
+    }
+
+    function getStoreSelectedPurchaseIds(storeId) { return Array.from(selectedSettlementIds.get(String(storeId)) || []); }
+    function toggleSettlementInvoice(storeId, purchaseId) {
+      const key = String(storeId), set = new Set(selectedSettlementIds.get(key) || []), pid = String(purchaseId);
+      set.has(pid) ? set.delete(pid) : set.add(pid);
+      selectedSettlementIds.set(key, set); renderSettlementsCards();
+    }
+    function toggleSelectAllStoreInvoices(storeId, checked) {
+      const key = String(storeId), rows = adminPurchases.filter(p => !p.is_settled && String(p.store_id) === key);
+      selectedSettlementIds.set(key, new Set(checked ? rows.map(r => String(r.id)) : [])); renderSettlementsCards();
+    }
+
+    function renderSettlementsCards() {
+      const grid = document.getElementById('settlementsCardsGrid');
+      const byStore = new Map();
+      adminPurchases.forEach(p => {
+        if (p.is_settled) return;
+        const sid = String(p.store_id);
+        if (!byStore.has(sid)) byStore.set(sid, { storeId: sid, storeName: p.stores?.name_ar || 'متجر', district: p.stores?.district || '', invoices: [], totalAmount: 0 });
+        const item = byStore.get(sid); item.invoices.push(p); item.totalAmount += Number(p.invoice_amount || 0);
+      });
+      const list = Array.from(byStore.values());
+      if (!list.length) { grid.innerHTML = '<div class="col-span-full text-center py-6 text-xs font-bold text-slate-500 bg-slate-50 rounded-2xl">لا توجد فواتير غير مسوّاة حالياً ✅</div>'; return; }
+      grid.innerHTML = list.map(item => {
+        const selIds = getStoreSelectedPurchaseIds(item.storeId);
+        const selInvs = item.invoices.filter(inv => selIds.includes(String(inv.id)));
+        const selSum = selInvs.reduce((s, r) => s + Number(r.invoice_amount || 0), 0);
+        const allSel = item.invoices.length > 0 && selInvs.length === item.invoices.length;
+        const safeName = String(item.storeName).replace(/'/g, "\\'");
+        return `
+          <div class="bg-slate-50 border border-slate-200 rounded-2xl p-4 flex flex-col justify-between gap-3">
+            <div class="space-y-2">
+              <div class="flex items-center justify-between gap-2"><div class="font-black text-sm text-navy-900">🏪 ${item.storeName}</div><label class="flex items-center gap-1 text-[11px] font-extrabold cursor-pointer"><input type="checkbox" ${allSel ? 'checked' : ''} onchange="toggleSelectAllStoreInvoices('${item.storeId}', this.checked)" class="w-3.5 h-3.5 accent-scoop-500" /><span>الكل</span></label></div>
+              <div class="text-xs font-bold text-slate-600">غير مسوّاة: <strong class="text-navy-900">${fmtNum(item.invoices.length)}</strong> • إجمالي: <strong class="text-scoop-600">${fmtNum(item.totalAmount)} ر.ي</strong></div>
+              <div class="text-[11px] font-extrabold text-emerald-700">المحدد: ${fmtNum(selInvs.length)} فاتورة (${fmtNum(selSum)} ر.ي)</div>
+              <div class="max-h-36 overflow-y-auto space-y-1.5 pt-1 border-t border-slate-200/70">
+                ${item.invoices.map(inv => `<label class="flex items-center justify-between gap-2 bg-white border border-slate-200/80 rounded-xl px-2.5 py-1.5 text-[11px] cursor-pointer"><span class="flex items-center gap-2"><input type="checkbox" ${selIds.includes(String(inv.id)) ? 'checked' : ''} onchange="toggleSettlementInvoice('${item.storeId}', '${inv.id}')" class="w-3.5 h-3.5 accent-emerald-600" /><span class="font-bold text-slate-700">${inv.created_at ? new Date(inv.created_at).toLocaleDateString('ar-YE') : 'فاتورة'}</span></span><span class="font-black text-navy-900">${fmtNum(inv.invoice_amount)} ر.ي</span></label>`).join('')}
+              </div>
+            </div>
+            <div class="grid grid-cols-2 gap-2">
+              <button type="button" onclick="settleStoreInvoices('${item.storeId}', '${safeName}', 'selected')" class="bg-emerald-600 hover:bg-emerald-700 text-white text-[11px] font-black py-2.5 rounded-xl">✅ تسوية المحدد (${fmtNum(selInvs.length)})</button>
+              <button type="button" onclick="settleStoreInvoices('${item.storeId}', '${safeName}', 'all')" class="bg-navy-900 hover:bg-navy-800 text-white text-[11px] font-black py-2.5 rounded-xl">تسوية الكل</button>
+            </div>
+          </div>`;
+      }).join('');
+    }
+
+    function renderSettlementsHistory() {
+      const container = document.getElementById('settlementsHistoryContainer');
+      if (!container) return;
+      settlementHistoryGroups = new Map();
+
+      adminPurchases.forEach(p => {
+        if (!p.is_settled) return;
+        const ref = p.settlement_ref || `LEGACY-${p.store_id}-${p.settled_at ? new Date(p.settled_at).toISOString().slice(0,10) : 'OLD'}`;
+        if (!settlementHistoryGroups.has(ref)) {
+          settlementHistoryGroups.set(ref, {
+            refCode: ref,
+            storeName: p.stores?.name_ar || 'متجر',
+            settledAt: p.settled_at || p.created_at || new Date().toISOString(),
+            invoices: [],
+            totalAmount: 0
+          });
+        }
+        const g = settlementHistoryGroups.get(ref);
+        g.invoices.push(p);
+        g.totalAmount += Number(p.invoice_amount || 0);
+      });
+
+      const list = Array.from(settlementHistoryGroups.values()).slice(0, 25);
+      if (!list.length) {
+        container.innerHTML = '<div class="text-center py-4 text-xs font-bold text-slate-400">لا توجد تسويات سابقة بعد</div>';
+        return;
+      }
+
+      container.innerHTML = list.map(g => `
+        <div class="bg-slate-50 border border-slate-200 rounded-2xl p-3.5 flex items-center justify-between gap-3 flex-wrap">
+          <div class="text-xs space-y-0.5">
+            <div class="font-black text-navy-900">🏪 ${g.storeName} <span class="font-mono text-scoop-600">(${g.refCode})</span></div>
+            <div class="text-[11px] text-slate-600 font-bold">عدد الفواتير: ${fmtNum(g.invoices.length)} • الإجمالي: <strong class="text-emerald-700">${fmtNum(g.totalAmount)} ر.ي</strong> • التاريخ: ${new Date(g.settledAt).toLocaleString('ar-YE')}</div>
+          </div>
+          <button type="button" onclick="reprintSettlementVoucher('${g.refCode}')" class="bg-navy-900 hover:bg-navy-800 text-white text-xs font-black px-3.5 py-2 rounded-xl">
+            🖨️ إعادة طباعة السند
+          </button>
+        </div>
+      `).join('');
+    }
+
+    function reprintSettlementVoucher(refCode) {
+      const g = settlementHistoryGroups.get(refCode);
+      if (!g) return;
+      openSettlementVoucher(g.storeName, g.refCode, g.settledAt, g.invoices);
+    }
+
+    async function settleStoreInvoices(storeId, storeName, mode = 'all') {
+      const storeUnsettled = adminPurchases.filter(p => !p.is_settled && String(p.store_id) === String(storeId));
+      const target = mode === 'selected' ? storeUnsettled.filter(p => getStoreSelectedPurchaseIds(storeId).includes(String(p.id))) : storeUnsettled;
+      if (!target.length) { showAdminToast('اختر فاتورة واحدة على الأقل'); return; }
+      const refCode = `STL-${Date.now().toString().slice(-6)}`, settledAt = new Date().toISOString();
+      const { error } = await db.from('confirmed_purchases').update({ is_settled: true, settled_at: settledAt, settlement_ref: refCode }).in('id', target.map(p => p.id));
+      if (error) { showAdminToast('تعذر إتمام التسوية'); return; }
+      selectedSettlementIds.delete(String(storeId));
+      openSettlementVoucher(storeName, refCode, settledAt, target);
+      await refreshAllAdminData();
+    }
+
+    function openSettlementVoucher(storeName, refCode, settledAt, invoices) {
+      const totalAmt = invoices.reduce((s, r) => s + Number(r.invoice_amount || 0), 0);
+      const totalPts = invoices.reduce((s, r) => s + Number(r.points_awarded || 0), 0);
+      document.getElementById('voucherTitle').textContent = `سند تسوية مالية — ${storeName}`;
+      document.getElementById('voucherMeta').textContent = `عدد الفواتير: ${fmtNum(invoices.length)} • النقاط: ${fmtNum(totalPts)}`;
+      document.getElementById('voucherCode').textContent = refCode;
+      document.getElementById('voucherDate').textContent = new Date(settledAt).toLocaleString('ar-YE');
+      document.getElementById('voucherBody').innerHTML = `<table class="w-full text-right border border-slate-200 rounded-xl overflow-hidden"><thead class="bg-slate-100"><tr><th class="py-2 px-3">التاريخ</th><th class="py-2 px-3">الفاتورة</th><th class="py-2 px-3">النقاط</th></tr></thead><tbody class="divide-y divide-slate-100">${invoices.map(r => `<tr><td class="py-2 px-3">${r.created_at ? new Date(r.created_at).toLocaleString('ar-YE') : '-'}</td><td class="py-2 px-3 font-black">${fmtNum(r.invoice_amount)} ر.ي</td><td class="py-2 px-3 text-emerald-700 font-bold">+${fmtNum(r.points_awarded)}</td></tr>`).join('')}</tbody></table><div class="bg-scoop-50 border border-orange-200 rounded-2xl p-3.5 flex items-center justify-between font-black"><span>الإجمالي المسوّى:</span><span class="text-scoop-600">${fmtNum(totalAmt)} ر.ي</span></div>`;
+      lastVoucherText = `سند تسوية (${refCode}) - ${storeName} - الإجمالي: ${fmtNum(totalAmt)} ر.ي`;
+      document.getElementById('voucherModal').classList.remove('hidden');
+    }
+    function closeVoucherModal() { document.getElementById('voucherModal').classList.add('hidden'); }
+    function copyVoucherSummary() { if (lastVoucherText) { navigator.clipboard?.writeText(lastVoucherText); showAdminToast('تم نسخ الملخص ✅'); } }
+
+    function renderPurchasesTable() {
+      const storeFilter = document.getElementById('filterPurchaseStore')?.value || 'all';
+      const periodFilter = document.getElementById('filterPurchasePeriod')?.value || 'all';
+      const settledFilter = document.getElementById('filterPurchaseSettled')?.value || 'all';
+      const now = Date.now();
+      const filtered = adminPurchases.filter(p => {
+        if (storeFilter !== 'all' && String(p.store_id) !== String(storeFilter)) return false;
+        if (settledFilter === 'unsettled' && p.is_settled) return false;
+        if (settledFilter === 'settled' && !p.is_settled) return false;
+        if (periodFilter !== 'all' && p.created_at) {
+          const d = (now - new Date(p.created_at).getTime()) / 86400000;
+          if ((periodFilter === 'today' && d > 1) || (periodFilter === '7d' && d > 7) || (periodFilter === '30d' && d > 30)) return false;
+        }
+        return true;
+      });
+      document.getElementById('purchasesFilterSummary').innerHTML = `<span>العمليات: <strong class="text-scoop-600">${fmtNum(filtered.length)}</strong></span><span>الإجمالي: <strong class="text-navy-900">${fmtNum(filtered.reduce((s,p)=>s+Number(p.invoice_amount||0),0))} ر.ي</strong></span><span>النقاط: <strong class="text-emerald-700">${fmtNum(filtered.reduce((s,p)=>s+Number(p.points_awarded||0),0))}</strong></span>`;
+      document.getElementById('purchasesTableBody').innerHTML = filtered.length ? filtered.map(p => {
+        const dev = p.customer_device_id || '-';
+        const safeDev = String(dev).replace(/'/g, "\\'");
+        return `<tr><td class="py-2.5 px-3">${p.created_at ? new Date(p.created_at).toLocaleString('ar-YE') : '-'}</td><td class="py-2.5 px-3 font-extrabold">${p.stores?.name_ar || 'متجر'}</td><td class="py-2.5 px-3 font-black text-scoop-600">${fmtNum(p.invoice_amount)} ر.ي</td><td class="py-2.5 px-3 text-emerald-700 font-bold">+${fmtNum(p.points_awarded)}</td><td class="py-2.5 px-3 font-mono text-[11px]"><button type="button" onclick="copyText('${safeDev}')" class="hover:underline text-navy-900">${dev}</button></td><td class="py-2.5 px-3">${p.is_settled ? '<span class="bg-emerald-100 text-emerald-800 px-2 py-0.5 rounded-lg font-extrabold">مسوّاة</span>' : '<span class="bg-amber-100 text-amber-800 px-2 py-0.5 rounded-lg font-extrabold">غير مسوّاة</span>'}</td></tr>`;
+      }).join('') : '<tr><td colspan="6" class="text-center py-6 text-slate-400 font-bold">لا توجد عمليات</td></tr>';
+    }
+
+    function renderEngagedDevicesSection() {
+      const container = document.getElementById('engagedDevicesContainer');
+      if (!container) return;
+      const ticketDevices = new Set(adminTickets.map(t => String(t.customer_device_id || '')));
+      const map = new Map();
+
+      adminPurchases.forEach(p => {
+        const dev = String(p.customer_device_id || '').trim();
+        if (!dev) return;
+        if (!map.has(dev)) {
+          map.set(dev, { deviceId: dev, deviceType: p.device_type || 'غير محدد', count: 0, total: 0, inDraw: ticketDevices.has(dev) });
+        }
+        const item = map.get(dev);
+        item.count += 1;
+        item.total += Number(p.invoice_amount || 0);
+      });
+
+      const list = Array.from(map.values()).sort((a, b) => b.total - a.total).slice(0, 10);
+      if (!list.length) {
+        container.innerHTML = '<div class="col-span-full text-center py-4 text-xs font-bold text-slate-400">لا توجد بيانات أجهزة بعد</div>';
+        return;
+      }
+
+      container.innerHTML = list.map(d => {
+        const safeId = d.deviceId.replace(/'/g, "\\'");
+        const safeType = d.deviceType.replace(/'/g, "\\'");
+        return `
+          <div class="bg-slate-50 border border-slate-200 rounded-2xl p-3 flex items-center justify-between gap-2 flex-wrap">
+            <div class="text-xs space-y-0.5 min-w-0">
+              <div class="font-mono font-black text-navy-900 truncate">${d.deviceId}</div>
+              <div class="text-[11px] text-slate-600 font-bold">${d.deviceType} • ${fmtNum(d.count)} فاتورة • ${fmtNum(d.total)} ر.ي ${d.inDraw ? '<span class="text-indigo-700">(في القرعة)</span>' : '<span class="text-amber-700">(خارج القرعة)</span>'}</div>
+            </div>
+            <button type="button" onclick="fillEncouragementForm('${safeId}', '${safeType}')" class="bg-amber-100 hover:bg-amber-200 text-amber-900 text-[11px] font-black px-3 py-1.5 rounded-xl shrink-0">
+              منح تشجيعية
+            </button>
+          </div>
+        `;
+      }).join('');
+    }
+
+    function fillEncouragementForm(deviceId, deviceType) {
+      document.getElementById('encDeviceId').value = deviceId;
+      document.getElementById('encDeviceType').value = deviceType;
+      document.getElementById('encDeviceId').scrollIntoView({ behavior: 'smooth', block: 'center' });
+      showAdminToast('تم تعبئة معرّف الجهاز ✅');
+    }
+
+    function renderDrawsSection() {
+      const active = adminDraws.find(d => d.status === 'active') || adminDraws[0];
+      const isClosed = !active || active.status !== 'active';
+      const drawWinners = active ? adminTickets.filter(t => String(t.draw_id) === String(active.id) && t.is_winner) : [];
+      const winnersText = drawWinners.length ? drawWinners.map(w => w.ticket_code).join('، ') : (active?.winner_ticket_code || 'لم يُحدد بعد');
+      const statusBadge = !active ? 'لا توجد دورة' : (active.status === 'active' ? '<span class="text-emerald-700">نشطة</span>' : '<span class="text-red-700">منتهية — مقفلة 🔒</span>');
+
+      const closeBtn = document.getElementById('closeActiveDrawBtn');
+      if (closeBtn) {
+        closeBtn.disabled = isClosed;
+        closeBtn.classList.toggle('opacity-50', isClosed);
+        closeBtn.classList.toggle('cursor-not-allowed', isClosed);
+      }
+
+      document.getElementById('activeDrawSummaryBox').innerHTML = active
+        ? `الدورة الحالية: <span class="text-scoop-600">${active.draw_code}</span> • الحالة: ${statusBadge} • الفائزون (${drawWinners.length}): <span class="text-emerald-700">${winnersText}</span>`
+        : 'لا توجد دورة نشطة';
+
+      document.getElementById('drawTicketsBody').innerHTML = adminTickets.length ? adminTickets.map(t => {
+        const ticketDraw = adminDraws.find(d => String(d.id) === String(t.draw_id));
+        const locked = !ticketDraw || ticketDraw.status !== 'active';
+        const actionHtml = locked
+          ? '<span class="text-[11px] font-extrabold text-slate-400">مقفلة</span>'
+          : (t.is_winner
+              ? `<div class="flex items-center gap-1.5 flex-wrap"><span class="text-[11px] font-extrabold text-emerald-700">معتمد ✓</span><button type="button" onclick="revokeTicketWinner('${t.draw_id}','${t.ticket_code}')" class="bg-red-100 hover:bg-red-200 text-red-700 text-[11px] font-extrabold px-2 py-0.5 rounded-lg">إلغاء الاعتماد</button></div>`
+              : `<button type="button" onclick="declareTicketWinner('${t.draw_id}','${t.ticket_code}','${t.customer_device_id}')" class="bg-amber-500 hover:bg-amber-600 text-white text-[11px] font-black px-2.5 py-1 rounded-lg">اعتماد كفائز</button>`);
+        return `<tr><td class="py-2.5 px-3 font-black">${t.ticket_code}</td><td class="py-2.5 px-3 font-mono text-[11px]">${t.customer_device_id}</td><td class="py-2.5 px-3">${t.device_type || '-'}</td><td class="py-2.5 px-3">${t.is_winner ? '🏆 فائز' : 'مؤهل'}</td><td class="py-2.5 px-3">${actionHtml}</td></tr>`;
+      }).join('') : '<tr><td colspan="5" class="text-center py-6 text-slate-400 font-bold">لا توجد تذاكر</td></tr>';
+    }
+    async function createNewLoyaltyDraw(e) { e.preventDefault(); await db.from('loyalty_draws').update({ status: 'closed' }).eq('status', 'active'); await db.from('loyalty_draws').insert([{ draw_code: document.getElementById('newDrawCode').value.trim(), title: document.getElementById('newDrawTitle').value.trim(), threshold_amount: Number(document.getElementById('newDrawThreshold').value || 50000), starts_at: new Date().toISOString(), status: 'active' }]); e.target.reset(); showAdminToast('تم بدء الدورة ✅'); await refreshAllAdminData(); }
+    async function declareTicketWinner(drawId, ticketCode, deviceId) {
+      const drawObj = adminDraws.find(d => String(d.id) === String(drawId));
+      if (!drawObj || drawObj.status !== 'active') {
+        showAdminToast('هذه الدورة منتهية ولا يمكن اعتماد فائز جديد 🔒');
+        return;
+      }
+      await db.from('draw_tickets').update({ is_winner: true }).eq('draw_id', drawId).eq('ticket_code', ticketCode);
+      await db.from('loyalty_draws').update({ winner_ticket_code: ticketCode, winner_device_id: deviceId }).eq('id', drawId);
+      showAdminToast(`تم اعتماد ${ticketCode} ضمن الفائزين 🏆`);
+      await refreshAllAdminData();
+    }
+    async function revokeTicketWinner(drawId, ticketCode) {
+      const drawObj = adminDraws.find(d => String(d.id) === String(drawId));
+      if (!drawObj || drawObj.status !== 'active') {
+        showAdminToast('هذه الدورة منتهية ولا يمكن تعديل الفائزين 🔒');
+        return;
+      }
+      const ok = confirm(`إلغاء اعتماد التذكرة ${ticketCode} كفائزة؟`);
+      if (!ok) return;
+      await db.from('draw_tickets').update({ is_winner: false, claimed_at: null }).eq('draw_id', drawId).eq('ticket_code', ticketCode);
+      const remaining = adminTickets.filter(t => String(t.draw_id) === String(drawId) && t.is_winner && t.ticket_code !== ticketCode);
+      if (remaining.length > 0) {
+        await db.from('loyalty_draws').update({
+          winner_ticket_code: remaining[0].ticket_code,
+          winner_device_id: remaining[0].customer_device_id
+        }).eq('id', drawId);
+      } else if (drawObj.winner_ticket_code === ticketCode) {
+        await db.from('loyalty_draws').update({
+          winner_ticket_code: null,
+          winner_device_id: null
+        }).eq('id', drawId);
+      }
+      showAdminToast(`تم إلغاء اعتماد ${ticketCode}`);
+      await refreshAllAdminData();
+    }
+    async function pickRandomWinnerForActiveDraw() {
+      const active = adminDraws.find(d => d.status === 'active');
+      if (!active) { showAdminToast('لا توجد دورة نشطة للسحب 🔒'); return; }
+      const pool = adminTickets.filter(t => String(t.draw_id) === String(active.id) && !t.is_winner);
+      if (!pool.length) { showAdminToast('لا توجد تذاكر مؤهلة متبقية'); return; }
+      const c = pool[Math.floor(Math.random() * pool.length)];
+      await declareTicketWinner(active.id, c.ticket_code, c.customer_device_id);
+    }
+    async function closeActiveLoyaltyDraw() {
+      const active = adminDraws.find(d => d.status === 'active');
+      if (!active) { showAdminToast('لا توجد دورة نشطة لإغلاقها'); return; }
+      const ok = confirm(`تأكيد إنهاء وإغلاق الدورة ${active.draw_code}؟ لن يمكن اعتماد فائزين جدد بعدها.`);
+      if (!ok) return;
+      await db.from('loyalty_draws').update({ status: 'closed', ends_at: new Date().toISOString() }).eq('id', active.id);
+      showAdminToast(`تم إنهاء وإغلاق الدورة ${active.draw_code} 🔒`);
+      await refreshAllAdminData();
+    }
+
+    async function grantEncouragementReward(e) {
+      e.preventDefault();
+      const nowIso = new Date().toISOString();
+      await db.from('reward_redemptions').insert([{
+        customer_device_id: document.getElementById('encDeviceId').value.trim(),
+        device_type: document.getElementById('encDeviceType').value.trim() || 'غير محدد',
+        ticket_code: 'ENC-' + Date.now().toString().slice(-5),
+        reward_type: 'encouragement',
+        reward_title: document.getElementById('encTitle').value.trim() || 'مكافأة تشجيعية من منصة سكوب صنعاء',
+        status: 'fulfilled',
+        fulfilled_at: nowIso
+      }]);
+      e.target.reset(); document.getElementById('encTitle').value = 'مكافأة تشجيعية من منصة سكوب صنعاء';
+      showAdminToast('تم منح وتسليم المكافأة التشجيعية ✅'); await refreshAllAdminData();
+    }
+
+    function openRewardVoucher(id) {
+      const r = adminRedemptions.find(item => String(item.id) === String(id)); if (!r) return;
+      const isEnc = (r.reward_type || 'draw') === 'encouragement';
+      const fallbackDate = r.fulfilled_at || r.updated_at || r.created_at || '';
+      const deliveryText = r.fulfilled_at
+        ? new Date(r.fulfilled_at).toLocaleString('ar-YE')
+        : (r.status === 'fulfilled' && fallbackDate ? `${new Date(fallbackDate).toLocaleString('ar-YE')} (تاريخ سجل سابق)` : 'لم يُسجل بعد');
+
+      document.getElementById('voucherTitle').textContent = isEnc ? 'سند مكافأة تشجيعية — منصة سكوب صنعاء' : 'سند استلام مكافأة قرعة — منصة سكوب صنعاء';
+      document.getElementById('voucherMeta').textContent = `النوع: ${isEnc ? 'تشجيعية' : 'قرعة شهرية'} • الحالة: ${r.status === 'fulfilled' ? 'تم التسليم ✓' : 'قيد الاعتماد'}`;
+      document.getElementById('voucherCode').textContent = r.ticket_code || '-';
+      document.getElementById('voucherDate').textContent = new Date(fallbackDate || Date.now()).toLocaleString('ar-YE');
+      document.getElementById('voucherBody').innerHTML = `<div class="bg-slate-50 border border-slate-200 rounded-2xl p-4 space-y-2"><div><strong>العنوان:</strong> ${r.reward_title || 'مكافأة منصة سكوب صنعاء'}</div><div><strong>الجهاز:</strong> <span class="font-mono">${r.customer_device_id}</span></div><div><strong>تاريخ التسليم:</strong> ${deliveryText}</div></div>`;
+      lastVoucherText = `سند مكافأة (${r.ticket_code || '-'}) - ${r.customer_device_id}`;
+      document.getElementById('voucherModal').classList.remove('hidden');
+    }
+
+    function renderRedemptionsSection() {
+      const filterType = document.getElementById('filterRewardType')?.value || 'all';
+      const list = adminRedemptions.filter(r => filterType === 'all' || (r.reward_type || 'draw') === filterType);
+      document.getElementById('redemptionsListContainer').innerHTML = list.length ? list.map(r => {
+        const isEnc = (r.reward_type || 'draw') === 'encouragement';
+        const badge = isEnc ? '<span class="bg-amber-100 text-amber-800 px-2 py-0.5 rounded-lg font-black">🎁 مكافأة تشجيعية</span>' : '<span class="bg-indigo-100 text-indigo-800 px-2 py-0.5 rounded-lg font-black">🏆 قرعة شهرية</span>';
+        return `<div class="bg-slate-50 border border-slate-200 rounded-2xl p-3.5 flex items-center justify-between gap-3 flex-wrap"><div class="text-xs space-y-0.5"><div class="flex items-center gap-2 flex-wrap">${badge}<span class="font-black text-navy-900">${r.reward_title || 'مكافأة منصة سكوب صنعاء'}</span><span class="text-scoop-600 font-black">(${r.ticket_code || '-'})</span></div><div class="font-mono text-[11px] text-slate-500">الجهاز: ${r.customer_device_id}</div>${r.fulfilled_at ? `<div class="text-[11px] text-emerald-700 font-bold">تاريخ الاستلام: ${new Date(r.fulfilled_at).toLocaleString('ar-YE')}</div>` : ''}</div><div class="flex items-center gap-2"><button type="button" onclick="openRewardVoucher('${r.id}')" class="bg-white border border-slate-300 text-navy-900 text-xs font-extrabold px-3 py-1.5 rounded-xl">🖨️ سند</button>${r.status !== 'fulfilled' ? `<button type="button" onclick="markRedemptionFulfilled('${r.id}')" class="bg-emerald-600 text-white text-xs font-black px-3 py-1.5 rounded-xl">اعتماد وتسليم</button>` : '<span class="text-xs font-extrabold text-emerald-700">تم التسليم ✓</span>'}</div></div>`;
+      }).join('') : '<div class="text-center py-6 text-xs font-bold text-slate-400">لا توجد سجلات مكافآت</div>';
+    }
+
+    async function markRedemptionFulfilled(id) {
+      const nowIso = new Date().toISOString(), row = adminRedemptions.find(r => String(r.id) === String(id));
+      await db.from('reward_redemptions').update({ status: 'fulfilled', fulfilled_at: nowIso }).eq('id', id);
+      if (row?.ticket_code) await db.from('draw_tickets').update({ claimed_at: nowIso }).eq('ticket_code', row.ticket_code);
+      showAdminToast('تم تسجيل تاريخ الاستلام ✅'); await refreshAllAdminData();
+    }
+
+    function renderSecuritySection() {
+      document.getElementById('suspiciousDevicesList').innerHTML = adminBlocks.length ? adminBlocks.map(b => {
+        const isBlocked = b.blocked_until && new Date(b.blocked_until).getTime() > Date.now();
+        return `<div class="bg-slate-50 border border-slate-200 rounded-2xl p-4 flex items-center justify-between gap-3 flex-wrap"><div><div class="font-mono text-xs font-black">${b.customer_device_id}</div><div class="text-xs font-bold text-slate-600">${isBlocked ? `🔒 مغلقة حتى ${new Date(b.blocked_until).toLocaleString('ar-YE')}` : '🔓 مفتوحة'} • أخطاء: ${fmtNum(b.total_failed_attempts || 0)}</div></div><div class="flex items-center gap-2"><button type="button" onclick="applyCustomDeviceBlock('${b.customer_device_id}')" class="bg-red-600 text-white text-xs font-black px-3 py-2 rounded-xl">إغلاق 24 ساعة</button><button type="button" onclick="unblockDevicePurchase('${b.customer_device_id}')" class="bg-emerald-600 text-white text-xs font-black px-3 py-2 rounded-xl">فك الإغلاق</button></div></div>`;
+      }).join('') : '<div class="text-center py-8 text-xs font-bold text-slate-400">لا توجد أجهزة تحت الاشتباه ✅</div>';
+    }
+    async function applyCustomDeviceBlock(deviceId) { await db.from('device_purchase_blocks').update({ is_suspicious: true, blocked_until: new Date(Date.now() + 86400000).toISOString(), updated_at: new Date().toISOString() }).eq('customer_device_id', deviceId); showAdminToast('تم الإغلاق 🔒'); await refreshAllAdminData(); }
+    async function unblockDevicePurchase(deviceId) { await db.from('device_purchase_blocks').update({ blocked_until: null, is_suspicious: false, total_failed_attempts: 0, updated_at: new Date().toISOString() }).eq('customer_device_id', deviceId); showAdminToast('تم فك الإغلاق ✅'); await refreshAllAdminData(); }
+
+    refreshAllAdminData();
+  </script>
+</body>
+</html>

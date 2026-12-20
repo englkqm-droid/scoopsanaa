@@ -1,0 +1,2419 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <meta name="theme-color" content="#0F172A" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="سكوب صنعاء" />
+  <title>سكوب صنعاء | Scoop Sanaa — أقوى العروض والمكافآت</title>
+
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700;800;900&display=swap" rel="stylesheet">
+
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: { sans: ['Cairo', 'sans-serif'] },
+          colors: {
+            navy: { 900: '#0F172A', 800: '#1E293B', 700: '#334155' },
+            scoop: { 500: '#F97316', 600: '#EA580C', 50: '#FFF7ED' }
+          }
+        }
+      }
+    }
+  </script>
+
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+
+  <style>
+    body { font-family: 'Cairo', sans-serif; background-color: #F8FAFC; -webkit-tap-highlight-color: transparent; }
+    .no-scrollbar::-webkit-scrollbar { display: none; }
+    .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+    @keyframes slideUp {
+      from { transform: translateY(100%); opacity: 0; }
+      to { transform: translateY(0); opacity: 1; }
+    }
+    .modal-animate { animation: slideUp 0.28s cubic-bezier(0.16, 1, 0.3, 1); }
+    @keyframes popDown {
+      from { opacity: 0; transform: translateY(-6px) scale(0.98); }
+      to { opacity: 1; transform: translateY(0) scale(1); }
+    }
+    .dropdown-pop { animation: popDown 0.16s ease-out; }
+
+    @keyframes tickerMove {
+      0% { transform: translateX(0); }
+      100% { transform: translateX(50%); }
+    }
+    .live-ticker-track {
+      display: flex;
+      width: max-content;
+      animation: tickerMove 26s linear infinite;
+    }
+    .live-ticker-box:hover .live-ticker-track,
+    .live-ticker-box:active .live-ticker-track {
+      animation-play-state: paused;
+    }
+  </style>
+  <link rel="manifest" href="./manifest.json">
+</head>
+<body class="text-slate-800 pb-24 select-none">
+
+  <div id="toastBox" class="hidden fixed bottom-20 left-1/2 -translate-x-1/2 z-50 px-5 py-2.5 rounded-2xl bg-navy-900 text-white text-xs font-extrabold shadow-xl"></div>
+
+  <div id="appUpdateBanner" class="hidden bg-scoop-600 text-white px-4 py-2.5 text-xs font-extrabold flex items-center justify-between gap-2 z-50">
+    <span>🔄 يتوفر تحديث جديد لتطبيق سكوب صنعاء</span>
+    <button type="button" onclick="applyAppUpdate()" class="bg-navy-900 hover:bg-navy-800 text-white px-3 py-1 rounded-xl text-[11px] font-black shrink-0">
+      تحديث الآن
+    </button>
+  </div>
+
+  <header class="sticky top-0 z-40 bg-navy-900 text-white shadow-lg">
+    <div class="max-w-3xl mx-auto px-4 pt-3 pb-3">
+      <div class="flex items-center justify-between gap-2 mb-3">
+        <div class="flex items-center gap-2.5 min-w-0">
+          <div class="w-10 h-10 rounded-xl bg-gradient-to-br from-scoop-500 to-scoop-600 flex items-center justify-center shadow-md shadow-orange-500/30 font-black text-xl text-white shrink-0">
+            S
+          </div>
+          <div class="min-w-0">
+            <div class="flex items-center gap-1.5">
+              <h1 class="text-lg sm:text-xl font-black tracking-tight leading-none truncate">سكوب صنعاء</h1>
+              <span class="text-[10px] font-bold px-1.5 py-0.5 rounded bg-scoop-500/20 text-scoop-500 border border-scoop-500/30 shrink-0">SCOOP</span>
+            </div>
+            <p class="text-[11px] text-slate-400 mt-0.5 truncate">عروض ومكافآت المتاجر في صنعاء</p>
+          </div>
+        </div>
+
+        <div class="flex items-center gap-1.5 shrink-0">
+          <button
+            id="installAppBtn"
+            type="button"
+            class="hidden items-center gap-1.5 rounded-xl bg-orange-500 hover:bg-orange-600 text-white px-3 py-2 text-xs font-extrabold shadow-sm transition cursor-pointer"
+          >
+            <span>تثبيت التطبيق</span>
+          </button>
+
+          <div class="relative min-w-[138px]" data-custom-dropdown="district">
+            <input type="hidden" id="districtFilter" value="all" />
+            <button
+              type="button"
+              id="districtFilterBtn"
+              onclick="toggleCustomFilterDropdown('district')"
+              class="w-full bg-navy-800 hover:bg-navy-700 text-xs font-bold text-slate-100 border border-slate-700 rounded-xl px-3 py-2 flex items-center justify-between gap-2 focus:outline-none focus:border-scoop-500 transition"
+            >
+              <span id="districtFilterLabel" class="truncate">📍 كل أحياء صنعاء</span>
+              <span id="districtFilterArrow" class="text-slate-400 text-[10px] transition-transform duration-150">▼</span>
+            </button>
+            <div
+              id="districtFilterMenu"
+              class="hidden absolute left-0 mt-1.5 w-52 bg-white text-slate-800 border border-slate-200 rounded-2xl shadow-2xl z-50 max-h-64 overflow-y-auto p-1.5 dropdown-pop"
+            ></div>
+          </div>
+        </div>
+      </div>
+
+      <div class="flex items-center gap-2">
+        <div class="relative flex-1">
+          <input
+            type="text"
+            id="searchInput"
+            oninput="applyFilters()"
+            placeholder="ابحث عن عرض، منتج، هايبر، أو معرض في صنعاء..."
+            class="w-full bg-navy-800/90 text-white placeholder-slate-400 text-xs sm:text-sm rounded-xl pr-10 pl-3.5 py-2.5 border border-slate-700/80 focus:outline-none focus:border-scoop-500 transition"
+          />
+          <span class="absolute right-3.5 top-2.5 text-slate-400">🔍</span>
+        </div>
+
+        <div class="relative min-w-[126px]" data-custom-dropdown="sort">
+          <input type="hidden" id="sortFilter" value="latest" />
+          <button
+            type="button"
+            id="sortFilterBtn"
+            onclick="toggleCustomFilterDropdown('sort')"
+            class="w-full bg-navy-800 hover:bg-navy-700 text-xs font-bold text-slate-100 border border-slate-700 rounded-xl px-3 py-2.5 flex items-center justify-between gap-2 focus:outline-none focus:border-scoop-500 transition"
+          >
+            <span id="sortFilterLabel" class="truncate">🕒 الأحدث</span>
+            <span id="sortFilterArrow" class="text-slate-400 text-[10px] transition-transform duration-150">▼</span>
+          </button>
+          <div
+            id="sortFilterMenu"
+            class="hidden absolute left-0 mt-1.5 w-48 bg-white text-slate-800 border border-slate-200 rounded-2xl shadow-2xl z-50 p-1.5 dropdown-pop"
+          ></div>
+        </div>
+      </div>
+    </div>
+
+    <div id="liveTickerBox" class="hidden bg-navy-800/95 border-t border-slate-800 py-2 overflow-hidden live-ticker-box">
+      <div id="liveTickerTrack" class="live-ticker-track gap-2.5 px-3"></div>
+    </div>
+  </header>
+
+  <section class="bg-white border-b border-slate-200/80 sticky top-[116px] z-30">
+    <div id="categoriesContainer" class="max-w-3xl mx-auto px-4 py-2.5 flex items-center gap-2 overflow-x-auto no-scrollbar"></div>
+  </section>
+
+  <main class="max-w-3xl mx-auto px-4 pt-4 space-y-5">
+
+    <div id="offlineBanner" class="hidden bg-slate-800 text-white rounded-2xl p-3 flex items-center justify-between gap-2 text-xs font-bold">
+      <span>📵 أنت تتصفح نسخة محفوظة بدون إنترنت — سيتم التحديث تلقائياً عند عودة الاتصال.</span>
+    </div>
+
+    <section class="bg-gradient-to-l from-navy-900 via-navy-800 to-slate-900 text-white rounded-3xl p-4 shadow-md border border-slate-700/60 space-y-3">
+      <div class="flex items-start justify-between gap-3">
+        <div class="space-y-1">
+          <div class="flex items-center gap-2 flex-wrap">
+            <span class="text-base">🏆</span>
+            <h2 class="text-xs sm:text-sm font-black text-white">
+              نقاطك: <span id="userPointsDisplay" class="text-scoop-500 text-base">0</span> نقطة
+            </h2>
+            <span id="drawCodeBadge" class="text-[10px] font-black px-2 py-0.5 rounded-lg bg-amber-400/15 text-amber-300 border border-amber-400/30">
+              قرعة D01
+            </span>
+          </div>
+          <p id="pointsGoalText" class="text-[11px] text-slate-200 font-semibold">
+            متبقي 50 نقطة للوصول إلى هدف التأهل في القرعة الشهرية!
+          </p>
+          <p id="drawCountdownText" class="text-[10px] text-amber-300 font-extrabold">
+            ⏳ العدّاد التنازلي للدورة جاري الحساب...
+          </p>
+        </div>
+
+        <button
+          type="button"
+          onclick="openGeneralCashierModal()"
+          class="shrink-0 bg-scoop-500 hover:bg-scoop-600 text-white text-xs font-black px-3.5 py-2.5 rounded-2xl shadow-md shadow-orange-500/20 transition flex items-center gap-1.5"
+        >
+          <span>🎟️</span>
+          <span>تأكيد شراء</span>
+        </button>
+      </div>
+
+      <div class="w-full bg-slate-700/80 h-2.5 rounded-full overflow-hidden">
+        <div id="pointsProgressBar" class="bg-gradient-to-l from-scoop-500 to-amber-400 h-full rounded-full transition-all duration-300" style="width: 0%"></div>
+      </div>
+
+      <div id="userTicketsBox" class="hidden bg-white/5 border border-white/10 rounded-2xl px-3 py-2 flex items-center justify-between gap-2 flex-wrap">
+        <div class="text-[11px] font-bold text-slate-200">
+          🎫 أرقام تأهلك في القرعة: <span id="userTicketsList" class="text-amber-300 font-black"></span>
+        </div>
+        <button
+          type="button"
+          id="claimPrizeActionBtn"
+          onclick="openClaimModal()"
+          class="hidden bg-emerald-500 hover:bg-emerald-600 text-white text-[11px] font-black px-3 py-1.5 rounded-xl shadow transition"
+        >
+          ✨ المطالبة بالمكافأة
+        </button>
+      </div>
+
+      <div class="flex items-center justify-between text-[10px] text-slate-300 font-bold pt-0.5 flex-wrap gap-1.5">
+        <button type="button" onclick="openPointsHistoryModal()" class="text-amber-300 hover:underline">
+          📜 سجل مشترياتي المؤكدة (<span id="confirmedCountBadge">0</span>)
+        </button>
+        <span id="walletPendingLabel">الحصالة: 0 ر.ي (متبقي 1,000 ر.ي لنقطة)</span>
+      </div>
+
+      <div class="grid grid-cols-2 gap-2 pt-1.5 border-t border-white/10">
+        <button
+          type="button"
+          onclick="openLoyaltyGuideModal('stores')"
+          class="bg-white/10 hover:bg-white/15 border border-white/10 text-white text-[11px] font-extrabold py-2 px-3 rounded-xl transition flex items-center justify-center gap-1.5"
+        >
+          <span>🏪</span>
+          <span>المتاجر المعتمدة (<span id="loyaltyStoresCountBadge">0</span>)</span>
+        </button>
+        <button
+          type="button"
+          onclick="openLoyaltyGuideModal('guide')"
+          class="bg-white/10 hover:bg-white/15 border border-white/10 text-white text-[11px] font-extrabold py-2 px-3 rounded-xl transition flex items-center justify-center gap-1.5"
+        >
+          <span>❓</span>
+          <span>كيف تعمل النقاط؟</span>
+        </button>
+      </div>
+    </section>
+
+    <div id="winnerAnnouncementBanner" class="hidden bg-gradient-to-l from-amber-50 to-orange-50 border border-amber-300/80 rounded-2xl p-3 flex items-center justify-between gap-2">
+      <div id="winnerAnnouncementText" class="text-xs font-black text-amber-950"></div>
+      <button type="button" onclick="openClaimModal()" id="winnerClaimShortcut" class="hidden shrink-0 bg-emerald-600 hover:bg-emerald-700 text-white text-[11px] font-black px-3 py-1.5 rounded-xl">
+        ✨ المطالبة بالمكافأة
+      </button>
+    </div>
+
+    <div id="newOffersBanner" class="hidden bg-orange-50 border border-orange-200 rounded-2xl p-3 flex items-center justify-between gap-2">
+      <div id="newOffersText" class="text-xs font-extrabold text-scoop-600"></div>
+      <button type="button" onclick="dismissNewOffersBanner()" class="text-[11px] font-bold text-slate-500 hover:text-slate-800 px-2 py-0.5">إغلاق</button>
+    </div>
+
+    <div id="demoBanner" class="hidden bg-amber-50 border border-amber-200 rounded-2xl p-3 flex items-center justify-between gap-2">
+      <div class="text-xs text-amber-900">
+        <span class="font-extrabold">وضع المعاينة التجريبية:</span> هذه عروض توضيحية في صنعاء، وستختفي تلقائياً فور إضافتك لأول عرض حقيقي في المنصة.
+      </div>
+      <span class="text-lg">✨</span>
+    </div>
+
+    <section id="featuredSection" class="hidden space-y-2.5">
+      <div class="flex items-center justify-between">
+        <h2 class="text-sm sm:text-base font-black text-navy-900">⭐ عروض مميزة مختارة</h2>
+        <button onclick="switchTab('featured')" class="text-xs font-extrabold text-scoop-600 hover:underline">عرض الكل</button>
+      </div>
+      <div id="featuredGrid" class="grid grid-cols-1 sm:grid-cols-2 gap-4"></div>
+    </section>
+
+    <section>
+      <div class="flex items-center justify-between gap-2 mb-3 flex-wrap">
+        <div class="flex items-center gap-2">
+          <h2 id="sectionTitle" class="text-base font-extrabold text-navy-900">🔥 أحدث العروض في صنعاء</h2>
+          <span id="offersCount" class="text-xs font-bold text-slate-500 bg-slate-200/70 px-2.5 py-1 rounded-full">جاري التحميل...</span>
+        </div>
+
+        <label class="flex items-center gap-1.5 text-xs font-bold text-slate-600 cursor-pointer">
+          <input type="checkbox" id="hideExpiredCheck" checked onchange="applyFilters()" class="w-3.5 h-3.5 accent-scoop-500 rounded" />
+          <span>إخفاء المنتهية</span>
+        </label>
+      </div>
+
+      <div id="offersGrid" class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+        <div class="bg-white rounded-2xl p-4 shadow-sm border border-slate-100 animate-pulse h-64"></div>
+        <div class="bg-white rounded-2xl p-4 shadow-sm border border-slate-100 animate-pulse h-64"></div>
+      </div>
+
+      <div id="emptyState" class="hidden text-center py-14 bg-white rounded-3xl border border-slate-100 mt-2">
+        <div class="text-4xl mb-2">🔎</div>
+        <h3 class="font-extrabold text-navy-900 text-base">لا توجد عروض مطابقة لبحثك</h3>
+        <p class="text-xs text-slate-500 mt-1">جرّب تغيير الحي أو البحث بكلمة أخرى</p>
+        <button onclick="resetFilters()" class="mt-4 bg-scoop-500 text-white text-xs font-bold px-4 py-2 rounded-xl">عرض كل العروض</button>
+      </div>
+    </section>
+
+    <section id="info-ads-qr" class="space-y-4 pt-2">
+      <div class="bg-white rounded-3xl p-4 sm:p-5 border border-slate-200/80 shadow-sm space-y-2">
+        <h3 class="text-sm font-black text-navy-900">ℹ️ من نحن</h3>
+        <p class="text-xs text-slate-600 leading-relaxed font-semibold">
+          منصة <strong class="text-navy-900">سكوب صنعاء (Scoop Sanaa)</strong> تجمع العروض والتخفيضات الحقيقية ونظام نقاط الولاء من المتاجر والهايبرماركت والمطاعم، إضافة إلى المراكز الصحية والتعليمية والخدمات المتنوعة في أحياء العاصمة صنعاء، لتسهيل التوفير وكسب المكافآت مع كل عملية شراء أو خدمة مؤكدة.
+
+        </p>
+      </div>
+
+      <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+        <div class="bg-white rounded-3xl p-4 sm:p-5 border border-slate-200/80 shadow-sm space-y-3">
+          <div>
+            <h3 class="text-sm font-black text-navy-900">📣 تواصل معنا للإعلانات</h3>
+            <p class="text-[11px] text-slate-500 font-semibold mt-0.5">أضف متجرك أو ميّز عروضك في سكوب صنعاء مباشرة عبر واتساب</p>
+          </div>
+          <form onsubmit="submitAdRequest(event)" class="space-y-2.5">
+            <input type="text" id="adStoreInput" required placeholder="اسم المتجر أو المعلن *" class="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-xs font-bold focus:outline-none focus:border-scoop-500" />
+            <input type="text" id="adDistrictInput" required placeholder="الحي في صنعاء (مثال: حدة، السبعين) *" class="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-xs font-bold focus:outline-none focus:border-scoop-500" />
+            <select id="adTypeInput" class="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-xs font-bold focus:outline-none focus:border-scoop-500">
+              <option value="إضافة متجر ونشر عروض ونظام نقاط">إضافة متجر ونشر عروض ونظام نقاط</option>
+              <option value="تمييز عرض في العروض المميزة">تمييز عرض في العروض المميزة</option>
+              <option value="إعلان وترويج للمتجر">إعلان وترويج للمتجر</option>
+            </select>
+            <button type="submit" class="w-full bg-emerald-500 hover:bg-emerald-600 text-white font-extrabold text-xs py-2.5 rounded-xl transition">
+              💬 إرسال طلب الإعلان عبر واتساب
+            </button>
+          </form>
+        </div>
+
+        <div class="bg-white rounded-3xl p-4 sm:p-5 border border-slate-200/80 shadow-sm flex flex-col items-center justify-between text-center space-y-3">
+          <div>
+            <h3 class="text-sm font-black text-navy-900">📱 رمز QR للمنصة</h3>
+            <p class="text-[11px] text-slate-500 font-semibold mt-0.5">امسح الرمز لفتح سكوب صنعاء أو شاركه مع المتاجر والعملاء</p>
+          </div>
+
+          <div class="bg-slate-50 p-2.5 rounded-2xl border border-slate-200/80">
+            <img id="qrCodeImg" src="" alt="رمز QR لسكوب صنعاء" class="w-28 h-28 object-contain mx-auto rounded-lg" />
+          </div>
+
+          <div class="w-full flex items-center gap-2">
+            <button type="button" onclick="copyPlatformUrl()" class="flex-1 bg-slate-100 hover:bg-slate-200 text-navy-900 font-extrabold text-xs py-2 rounded-xl transition">
+              🔗 نسخ الرابط
+            </button>
+            <a id="qrDownloadBtn" href="#" download="scoop-sanaa-qr.png" class="flex-1 bg-navy-900 hover:bg-navy-800 text-white font-extrabold text-xs py-2 rounded-xl transition">
+              ⬇️ حفظ الرمز
+            </a>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <footer class="pt-3 pb-4 text-center space-y-2 text-[11px] text-slate-500 font-semibold">
+      <div class="flex items-center justify-center gap-3 flex-wrap">
+        <button type="button" onclick="openLegalModal('privacy')" class="hover:text-navy-900 underline-offset-4 hover:underline transition">
+          سياسة الخصوصية
+        </button>
+        <span class="text-slate-300">•</span>
+        <button type="button" onclick="openLegalModal('terms')" class="hover:text-navy-900 underline-offset-4 hover:underline transition">
+          الشروط وقواعد القرعة
+        </button>
+        <span class="text-slate-300">•</span>
+        <a href="#info-ads-qr" class="hover:text-navy-900 underline-offset-4 hover:underline transition">
+          تواصل معنا
+        </a>
+      </div>
+      <div class="text-[10px] text-slate-400 font-bold">
+        © 2026 سكوب صنعاء (Scoop Sanaa) • تطوير م. لؤي الشامي — جميع الحقوق محفوظة.
+      </div>
+    </footer>
+
+  </main>
+
+  <nav class="fixed bottom-0 inset-x-0 bg-white/95 backdrop-blur-md border-t border-slate-200 z-40">
+    <div class="max-w-3xl mx-auto flex items-center justify-around py-2">
+      <button onclick="switchTab('all')" id="nav-all" class="flex flex-col items-center gap-0.5 text-scoop-600 font-extrabold text-xs">
+        <span class="text-lg">🏠</span>
+        <span>الرئيسية</span>
+      </button>
+      <button onclick="switchTab('featured')" id="nav-featured" class="flex flex-col items-center gap-0.5 text-slate-500 font-bold text-xs">
+        <span class="text-lg">🔥</span>
+        <span>الأقوى خصماً</span>
+      </button>
+      <button onclick="switchTab('saved')" id="nav-saved" class="relative flex flex-col items-center gap-0.5 text-slate-500 font-bold text-xs">
+        <span class="text-lg">🔖</span>
+        <span>المحفوظات</span>
+        <span id="savedBadge" class="hidden absolute -top-1 -left-2 bg-scoop-500 text-white text-[10px] w-4 h-4 rounded-full flex items-center justify-center font-bold">0</span>
+      </button>
+      <button onclick="openPointsHistoryModal()" class="flex flex-col items-center gap-0.5 text-slate-500 font-bold text-xs">
+        <span class="text-lg">🏆</span>
+        <span>نقاطي</span>
+      </button>
+    </div>
+  </nav>
+
+  <div id="offerModal" class="hidden fixed inset-0 z-50 bg-navy-900/70 backdrop-blur-sm flex items-end sm:items-center justify-center p-0 sm:p-4" onclick="closeModalOnBackdrop(event)">
+    <div class="bg-white w-full max-w-lg rounded-t-3xl sm:rounded-3xl max-h-[92vh] overflow-y-auto modal-animate shadow-2xl">
+      <div id="modalContent"></div>
+    </div>
+  </div>
+
+  <!-- نافذة الكاشير: قيمة الفاتورة + رمز PIN يعرض نجمة (*) صريحة فوراً -->
+  <div id="cashierPinModal" class="hidden fixed inset-0 z-50 bg-navy-900/75 backdrop-blur-sm flex items-end sm:items-center justify-center p-0 sm:p-4" onclick="if(event.target.id==='cashierPinModal') closeCashierPinModal()">
+    <div class="bg-white w-full max-w-md rounded-t-3xl sm:rounded-3xl p-5 modal-animate shadow-2xl space-y-4">
+      <div class="flex items-center justify-between">
+        <h3 class="text-base font-black text-navy-900">🎟️ تأكيد الشراء عند الكاشير</h3>
+        <button type="button" onclick="closeCashierPinModal()" class="w-8 h-8 rounded-full bg-slate-100 text-slate-700 font-bold">✕</button>
+      </div>
+
+      <div id="cashierBlockNotice" class="hidden bg-red-50 border border-red-200 text-red-700 rounded-2xl p-3 text-xs font-extrabold"></div>
+
+      <div id="cashierFormBody" class="space-y-4">
+        <div id="cashierStoreSelectWrap" class="space-y-1.5 relative" data-cashier-dropdown="store">
+          <label class="block text-xs font-extrabold text-slate-700">اختر المتجر المعتمد الذي اشتريت منه:</label>
+          <input type="hidden" id="cashierStoreSelect" value="" />
+          <button
+            type="button"
+            id="cashierStoreBtn"
+            onclick="toggleCashierStoreDropdown()"
+            class="w-full bg-slate-50 hover:bg-slate-100 text-navy-900 text-xs font-extrabold border border-slate-300 rounded-xl px-3.5 py-2.5 flex items-center justify-between gap-2 focus:outline-none focus:border-scoop-500 transition"
+          >
+            <span id="cashierStoreLabel" class="truncate">اختر المتجر...</span>
+            <span id="cashierStoreArrow" class="text-slate-400 text-[10px] transition-transform duration-150">▼</span>
+          </button>
+          <div
+            id="cashierStoreMenu"
+            class="hidden absolute right-0 left-0 mt-1.5 bg-white text-slate-800 border border-slate-200 rounded-2xl shadow-2xl z-50 max-h-56 overflow-y-auto p-1.5 dropdown-pop"
+          ></div>
+        </div>
+
+        <div id="cashierTargetBanner" class="hidden bg-orange-50 border border-orange-200 rounded-2xl p-3 text-xs">
+          <div class="font-black text-navy-900" id="cashierTargetStoreName"></div>
+          <div class="text-slate-600 font-semibold mt-0.5" id="cashierTargetOfferTitle"></div>
+        </div>
+
+        <div class="space-y-1.5">
+          <label class="block text-xs font-extrabold text-slate-700">قيمة الفاتورة (ر.ي):</label>
+          <input
+            type="number"
+            id="cashierInvoiceInput"
+            inputmode="numeric"
+            min="1"
+            step="any"
+            oninput="previewInvoicePoints()"
+            placeholder="مثال: 700 أو 5000"
+            class="w-full bg-slate-50 border border-slate-300 rounded-xl px-3.5 py-2.5 text-sm font-black text-navy-900 focus:outline-none focus:border-scoop-500"
+          />
+          <p id="invoicePreviewText" class="text-[11px] font-bold text-slate-500">
+            أدخل قيمة الفاتورة لحساب النقاط وحالة الحصالة تلقائياً.
+          </p>
+        </div>
+
+        <div class="bg-navy-900 text-white rounded-2xl p-4 text-center space-y-2.5">
+          <p class="text-xs font-bold text-slate-300">أعطِ الجوال للكاشير لإدخال الرقم السري الخاص بالمتجر:</p>
+          <input
+            type="hidden"
+            id="cashierPinActualValue"
+            value=""
+          />
+          <input
+            type="text"
+            id="cashierPinStarBox"
+            inputmode="numeric"
+            maxlength="6"
+            autocomplete="off"
+            autocorrect="off"
+            autocapitalize="off"
+            spellcheck="false"
+            oninput="onStarPinBoxInput(this)"
+            oncopy="return false;"
+            oncut="return false;"
+            onpaste="return false;"
+            placeholder="****"
+            class="w-44 mx-auto text-center tracking-[0.45em] text-2xl font-black bg-navy-800 border border-slate-600 rounded-xl py-2.5 text-amber-300 focus:outline-none focus:border-scoop-500"
+          />
+          <div class="flex items-center justify-center gap-3">
+            <button type="button" onclick="clearCashierPin()" class="text-[11px] font-bold text-slate-300 hover:text-white underline">
+              مسح الرمز
+            </button>
+          </div>
+          <div id="cashierPinError" class="hidden text-xs font-extrabold text-red-400"></div>
+        </div>
+
+        <button
+          type="button"
+          id="confirmCashierBtn"
+          onclick="submitCashierVerification()"
+          class="w-full bg-emerald-600 hover:bg-emerald-700 text-white font-black text-sm py-3 rounded-2xl shadow-md transition"
+        >
+          ✅ تأكيد العملية وحساب النقاط
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <div id="pointsHistoryModal" class="hidden fixed inset-0 z-50 bg-navy-900/75 backdrop-blur-sm flex items-end sm:items-center justify-center p-0 sm:p-4" onclick="if(event.target.id==='pointsHistoryModal') closePointsHistoryModal()">
+    <div class="bg-white w-full max-w-md rounded-t-3xl sm:rounded-3xl max-h-[85vh] overflow-y-auto p-5 modal-animate shadow-2xl space-y-4">
+      <div class="flex items-center justify-between">
+        <h3 class="text-base font-black text-navy-900">🏆 نقاطي وسجل المشتريات المؤكدة</h3>
+        <button type="button" onclick="closePointsHistoryModal()" class="w-8 h-8 rounded-full bg-slate-100 text-slate-700 font-bold">✕</button>
+      </div>
+
+      <div id="pointsHistoryContent" class="space-y-3"></div>
+    </div>
+  </div>
+
+  <div id="loyaltyGuideModal" class="hidden fixed inset-0 z-50 bg-navy-900/75 backdrop-blur-sm flex items-end sm:items-center justify-center p-0 sm:p-4" onclick="if(event.target.id==='loyaltyGuideModal') closeLoyaltyGuideModal()">
+    <div class="bg-white w-full max-w-lg rounded-t-3xl sm:rounded-3xl max-h-[88vh] flex flex-col modal-animate shadow-2xl overflow-hidden">
+      <div class="p-5 pb-3 border-b border-slate-100 space-y-3 shrink-0">
+        <div class="flex items-center justify-between">
+          <h3 class="text-base font-black text-navy-900">🏆 دليل برنامج النقاط والقرعة</h3>
+          <button type="button" onclick="closeLoyaltyGuideModal()" class="w-8 h-8 rounded-full bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold transition">✕</button>
+        </div>
+
+        <div class="grid grid-cols-2 gap-1.5 bg-slate-100 p-1 rounded-2xl">
+          <button
+            type="button"
+            id="lgTab-stores"
+            onclick="switchLoyaltyGuideTab('stores')"
+            class="py-2 rounded-xl text-xs font-black transition bg-white text-navy-900 shadow-sm"
+          >
+            🏪 المتاجر المعتمدة
+          </button>
+          <button
+            type="button"
+            id="lgTab-guide"
+            onclick="switchLoyaltyGuideTab('guide')"
+            class="py-2 rounded-xl text-xs font-bold transition text-slate-500 hover:text-navy-900"
+          >
+            ❓ كيف تعمل النقاط؟
+          </button>
+        </div>
+      </div>
+
+      <div id="loyaltyGuideBody" class="p-5 overflow-y-auto space-y-3 flex-1"></div>
+    </div>
+  </div>
+
+  <div id="legalModal" class="hidden fixed inset-0 z-50 bg-navy-900/75 backdrop-blur-sm flex items-end sm:items-center justify-center p-0 sm:p-4" onclick="if(event.target.id==='legalModal') closeLegalModal()">
+    <div class="bg-white w-full max-w-lg rounded-t-3xl sm:rounded-3xl max-h-[86vh] flex flex-col modal-animate shadow-2xl overflow-hidden">
+      <div class="p-5 pb-3 border-b border-slate-100 flex items-center justify-between shrink-0">
+        <h3 id="legalModalTitle" class="text-base font-black text-navy-900"></h3>
+        <button type="button" onclick="closeLegalModal()" class="w-8 h-8 rounded-full bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold transition">✕</button>
+      </div>
+      <div id="legalModalBody" class="p-5 overflow-y-auto space-y-3 text-xs text-slate-600 font-semibold leading-relaxed flex-1"></div>
+    </div>
+  </div>
+
+  <script>
+    const SUPABASE_URL = 'https://orkztamlclzivhfqgzcb.supabase.co';
+    const SUPABASE_ANON_KEY = 'sb_publishable_hhblMQUjN2UeAH9ym8cIZw_wO4IB9Ln';
+    const ADS_WHATSAPP_NUMBER = '967776948369';
+    const db = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+
+    const CACHE_KEYS = {
+      offers: 'scoop_cached_offers_v1',
+      categories: 'scoop_cached_categories_v1',
+      districts: 'scoop_cached_districts_v1',
+      stores: 'scoop_cached_loyalty_stores_v1',
+      lastSeenOffers: 'scoop_last_seen_offer_ids_v1',
+      dismissedNewBanner: 'scoop_dismissed_new_banner_v1',
+      deviceId: 'scoop_customer_device_id_v1',
+      loyaltyHistory: 'scoop_loyalty_history_v1',
+      walletState: 'scoop_draw_wallet_state_v1'
+    };
+
+    const SORT_OPTIONS = [
+      { value: 'latest', label: '🕒 الأحدث' },
+      { value: 'discount', label: '🏷️ الأعلى خصماً' },
+      { value: 'price_asc', label: '💰 الأقل سعراً' },
+      { value: 'ending_soon', label: '⏳ ينتهي أولاً' }
+    ];
+
+    let allCategories = [];
+    let allOffers = [];
+    let allStores = [];
+    let dbDistricts = [];
+    let activeDraw = { draw_code: 'D01', threshold_amount: 50000, ends_at: null, winner_ticket_code: null, winner_device_id: null };
+    let userTickets = [];
+    let newOfferIdsSet = new Set();
+    let selectedCategory = 'all';
+    let currentTab = 'all';
+    let isDemoMode = false;
+    let savedOfferIds = JSON.parse(localStorage.getItem('scoop_saved_offers') || '[]');
+    let modalFitCover = false;
+    let activeFilterDropdown = null;
+    let isCashierStoreDropdownOpen = false;
+    let activeCashierTarget = { storeId: null, offerId: null };
+
+    function getCustomerDeviceId() {
+      let id = localStorage.getItem(CACHE_KEYS.deviceId);
+      if (!id) {
+        id = 'dev-' + Date.now() + '-' + Math.random().toString(36).slice(2, 10);
+        localStorage.setItem(CACHE_KEYS.deviceId, id);
+      }
+      return id;
+    }
+
+    function getLoyaltyHistory() {
+      return JSON.parse(localStorage.getItem(CACHE_KEYS.loyaltyHistory) || '[]');
+    }
+
+    function getWalletState() {
+      return JSON.parse(localStorage.getItem(CACHE_KEYS.walletState) || '{"pending_amount":0,"cumulative_amount":0}');
+    }
+
+    function saveWalletState(state) {
+      localStorage.setItem(CACHE_KEYS.walletState, JSON.stringify(state));
+    }
+
+    function saveLoyaltyEntry(entry) {
+      const list = getLoyaltyHistory();
+      list.unshift(entry);
+      localStorage.setItem(CACHE_KEYS.loyaltyHistory, JSON.stringify(list));
+      updateLoyaltyUI();
+    }
+
+    function updateCountdownLabel() {
+      const el = document.getElementById('drawCountdownText');
+      if (!el) return;
+      if (!activeDraw.ends_at) {
+        el.textContent = `⏳ الدورة الحالية (${activeDraw.draw_code || 'D01'}) مستمرة`;
+        return;
+      }
+      const diff = new Date(activeDraw.ends_at).getTime() - Date.now();
+      if (diff <= 0) {
+        el.textContent = `⏰ انتهت فترة الدورة ${activeDraw.draw_code || 'D01'} — بانتظار إعلان السحب`;
+        return;
+      }
+      const days = Math.floor(diff / (1000 * 60 * 60 * 24));
+      const hours = Math.floor((diff / (1000 * 60 * 60)) % 24);
+      const mins = Math.floor((diff / (1000 * 60)) % 60);
+      el.textContent = `⏳ متبقي على نهاية السحب (${activeDraw.draw_code || 'D01'}): ${days} يوم و ${hours} ساعة و ${mins} دقيقة`;
+    }
+
+    function updateLoyaltyUI() {
+      const list = getLoyaltyHistory();
+      const wallet = getWalletState();
+      const totalPoints = list.reduce((sum, item) => sum + Number(item.points || 0), 0);
+      const pendingAmt = Number(wallet.pending_amount || 0);
+      const threshold = Number(activeDraw.threshold_amount || 50000);
+      const unitAmt = 1000;
+      const goalPoints = Math.max(1, Math.round(threshold / unitAmt));
+      const remPoints = Math.max(0, Math.round((goalPoints - totalPoints) * 100) / 100);
+      const remForPoint = pendingAmt > 0 ? Math.max(0, unitAmt - (pendingAmt % unitAmt)) : unitAmt;
+
+      const ptsEl = document.getElementById('userPointsDisplay');
+      const goalEl = document.getElementById('pointsGoalText');
+      const barEl = document.getElementById('pointsProgressBar');
+      const countEl = document.getElementById('confirmedCountBadge');
+      const badgeEl = document.getElementById('drawCodeBadge');
+      const pendingLabel = document.getElementById('walletPendingLabel');
+      const ticketsBox = document.getElementById('userTicketsBox');
+      const ticketsListEl = document.getElementById('userTicketsList');
+      const claimBtn = document.getElementById('claimPrizeActionBtn');
+      const winBanner = document.getElementById('winnerAnnouncementBanner');
+      const winText = document.getElementById('winnerAnnouncementText');
+      const winShortcut = document.getElementById('winnerClaimShortcut');
+
+      if (ptsEl) ptsEl.textContent = formatNumber(totalPoints);
+      if (countEl) countEl.textContent = list.length;
+      const stCountEl = document.getElementById('loyaltyStoresCountBadge');
+      if (stCountEl) stCountEl.textContent = allStores.length;
+      if (badgeEl) badgeEl.textContent = `قرعة ${activeDraw.draw_code || 'D01'}`;
+
+      const completedCycles = Math.floor(totalPoints / goalPoints);
+      const currentCyclePoints = Math.round(((totalPoints % goalPoints) + Number.EPSILON) * 100) / 100;
+      const remCyclePoints = completedCycles > 0 && currentCyclePoints === 0
+        ? 0
+        : Math.max(0, Math.round((goalPoints - currentCyclePoints) * 100) / 100);
+
+      const pct = completedCycles > 0 && currentCyclePoints === 0
+        ? 100
+        : Math.min(100, Math.round((currentCyclePoints / goalPoints) * 100));
+      if (barEl) barEl.style.width = `${pct}%`;
+
+      if (pendingLabel) {
+        pendingLabel.textContent = `الحصالة: ${formatNumber(pendingAmt)} ر.ي (متبقي ${formatNumber(remForPoint)} ر.ي لنقطة)`;
+      }
+
+      if (goalEl) {
+        if (completedCycles > 0) {
+          goalEl.textContent = `🔁 أكملت ${completedCycles} ${completedCycles === 1 ? 'هدف (50 نقطة)' : 'أهداف'} داخل القرعة الحالية • الدورة الحالية: ${formatNumber(currentCyclePoints)} / ${formatNumber(goalPoints)} نقطة (متبقي ${formatNumber(remCyclePoints)} نقطة لمضاعفة فرصك للفوز بالجائزة النقدية)`;
+        } else {
+          goalEl.textContent = `متبقي ${formatNumber(remPoints)} نقطة للوصول إلى هدف التأهل (${formatNumber(goalPoints)} نقطة) — ويمكنك تكرار الهدف لمضاعفة فرصك للفوز بالجائزة النقدية في نفس القرعة.`;
+        }
+      }
+
+      const myTickets = userTickets.filter(t => t.customer_device_id === getCustomerDeviceId());
+      const isWinner = activeDraw.winner_device_id === getCustomerDeviceId() || myTickets.some(t => t.is_winner);
+
+      if (myTickets.length > 0 && ticketsBox && ticketsListEl) {
+        ticketsBox.classList.remove('hidden');
+        ticketsListEl.textContent = myTickets.map(t => t.ticket_code).join(' ، ');
+      } else if (ticketsBox) {
+        ticketsBox.classList.add('hidden');
+      }
+
+      if (claimBtn) {
+        claimBtn.classList.toggle('hidden', !(isWinner || myTickets.length > 0));
+      }
+
+      if (winBanner && winText) {
+        const winningTickets = userTickets.filter(t => t.is_winner);
+        const winnerCodes = winningTickets.map(t => t.ticket_code).filter(Boolean);
+        if (activeDraw.winner_ticket_code && !winnerCodes.includes(activeDraw.winner_ticket_code)) {
+          winnerCodes.push(activeDraw.winner_ticket_code);
+        }
+        const userWonAny = isWinner || winningTickets.some(t => t.customer_device_id === getCustomerDeviceId());
+
+        if (winnerCodes.length > 0) {
+          winBanner.classList.remove('hidden');
+          const codesLabel = winnerCodes.join(' ، ');
+          winText.textContent = userWonAny
+            ? `🎉 مبروك! تذكرتك ضمن الفائزين (${codesLabel}) في سحب ${activeDraw.draw_code} — اضغط للمطالبة بالمكافأة!`
+            : `🏆 مبروك للفائزين في سحب ${activeDraw.draw_code}: ${codesLabel}.`;
+          if (winShortcut) winShortcut.classList.toggle('hidden', !userWonAny);
+        } else {
+          winBanner.classList.add('hidden');
+        }
+      }
+
+      updateCountdownLabel();
+    }
+
+    // إدخال PIN مع تحويل فوري إلى نجمة (*) داخل الخانة نفسها وحفظ الأرقام الحقيقية بدقة
+    function onStarPinBoxInput(inputEl) {
+      const actualEl = document.getElementById('cashierPinActualValue');
+      if (!actualEl) return;
+
+      const currentVal = actualEl.value || '';
+      const raw = inputEl.value || '';
+
+      // إذا مسح المستخدم أو قلّ الطول عن الرقم المخزن
+      if (raw.length < currentVal.length) {
+        actualEl.value = currentVal.slice(0, raw.length);
+      } else {
+        // استخراج الأرقام الجديدة المضافة فقط
+        const newDigits = raw.slice(currentVal.length).replace(/\D/g, '');
+        if (newDigits.length > 0) {
+          actualEl.value = (currentVal + newDigits).slice(0, 6);
+        } else {
+          // في حال لوحة المفاتيح استبدلت النص بأرقام كاملة
+          const allDigits = raw.replace(/\D/g, '').slice(0, 6);
+          if (allDigits.length > 0) {
+            actualEl.value = allDigits;
+          }
+        }
+      }
+
+      inputEl.value = '*'.repeat(actualEl.value.length);
+    }
+
+    function clearCashierPin() {
+      const actualEl = document.getElementById('cashierPinActualValue');
+      const boxEl = document.getElementById('cashierPinStarBox');
+      if (actualEl) actualEl.value = '';
+      if (boxEl) boxEl.value = '';
+    }
+
+    function previewInvoicePoints() {
+      const val = Number(document.getElementById('cashierInvoiceInput')?.value || 0);
+      const previewEl = document.getElementById('invoicePreviewText');
+      if (!previewEl) return;
+
+      if (!val || val <= 0) {
+        previewEl.textContent = 'أدخل قيمة الفاتورة لحساب النقاط وحالة الحصالة تلقائياً.';
+        return;
+      }
+      const storeId = activeCashierTarget.storeId || document.getElementById('cashierStoreSelect')?.value;
+      const st = allStores.find(s => String(s.id) === String(storeId));
+      const unitAmt = Number(st?.unit_amount || 1000);
+      const ptsPerUnit = Number(st?.points_per_unit || 1);
+      const estPts = ((val / unitAmt) * ptsPerUnit);
+
+      if (estPts < 1) {
+        previewEl.textContent = `سيُحفظ المبلغ في حصالتك ويحرّك مؤشر التقدم فوراً لحين اكتمال ${formatNumber(unitAmt)} ر.ي للنقطة.`;
+      } else {
+        previewEl.textContent = `النقاط التقديرية لهذه الفاتورة: +${estPts} نقطة (حسب ${ptsPerUnit} نقطة لكل ${formatNumber(unitAmt)} ر.ي).`;
+      }
+    }
+
+    function closeCashierStoreDropdown() {
+      const menu = document.getElementById('cashierStoreMenu');
+      const arrow = document.getElementById('cashierStoreArrow');
+      if (menu) menu.classList.add('hidden');
+      if (arrow) arrow.classList.remove('rotate-180');
+      isCashierStoreDropdownOpen = false;
+    }
+
+    function toggleCashierStoreDropdown() {
+      const menu = document.getElementById('cashierStoreMenu');
+      const arrow = document.getElementById('cashierStoreArrow');
+      if (!menu) return;
+      isCashierStoreDropdownOpen = !isCashierStoreDropdownOpen;
+      menu.classList.toggle('hidden', !isCashierStoreDropdownOpen);
+      if (arrow) arrow.classList.toggle('rotate-180', isCashierStoreDropdownOpen);
+    }
+
+    function selectCashierStore(storeId) {
+      document.getElementById('cashierStoreSelect').value = storeId;
+      renderCashierStoreDropdown(storeId);
+      closeCashierStoreDropdown();
+      previewInvoicePoints();
+    }
+
+    function renderCashierStoreDropdown(selectedId = '') {
+      const hiddenInput = document.getElementById('cashierStoreSelect');
+      const label = document.getElementById('cashierStoreLabel');
+      const menu = document.getElementById('cashierStoreMenu');
+      if (!hiddenInput || !label || !menu) return;
+
+      if (!allStores.length) {
+        hiddenInput.value = '';
+        label.textContent = 'لا توجد متاجر معتمدة للولاء حالياً';
+        menu.innerHTML = `<div class="px-3 py-2 text-xs text-slate-400 font-bold">لا توجد متاجر معتمدة للولاء حالياً</div>`;
+        return;
+      }
+
+      const activeStore = allStores.find(s => String(s.id) === String(selectedId)) || allStores[0];
+      hiddenInput.value = activeStore.id;
+      label.textContent = `🏪 ${activeStore.name_ar}${activeStore.district ? ` (${activeStore.district})` : ''}`;
+
+      menu.innerHTML = allStores.map(s => {
+        const isSel = String(s.id) === String(activeStore.id);
+        return `
+          <button
+            type="button"
+            onclick="selectCashierStore('${s.id}')"
+            class="w-full text-right px-3 py-2 rounded-xl text-xs font-bold flex items-center justify-between transition ${
+              isSel ? 'bg-scoop-50 text-scoop-600 font-black' : 'text-slate-700 hover:bg-slate-100'
+            }"
+          >
+            <span>🏪 ${s.name_ar}${s.district ? ` (${s.district})` : ''}</span>
+            ${isSel ? '<span class="text-scoop-500">✓</span>' : ''}
+          </button>
+        `;
+      }).join('');
+    }
+
+    function resetCashierFormInputs() {
+      const inv = document.getElementById('cashierInvoiceInput');
+      if (inv) inv.value = '';
+      clearCashierPin();
+      document.getElementById('cashierPinError').classList.add('hidden');
+      previewInvoicePoints();
+    }
+
+    async function checkDevicePurchaseBlock() {
+      const notice = document.getElementById('cashierBlockNotice');
+      const formBody = document.getElementById('cashierFormBody');
+      if (!notice || !formBody || !navigator.onLine) return false;
+
+      try {
+        const { data } = await db
+          .from('device_purchase_blocks')
+          .select('blocked_until, block_reason')
+          .eq('customer_device_id', getCustomerDeviceId())
+          .maybeSingle();
+
+        if (data && data.blocked_until && new Date(data.blocked_until).getTime() > Date.now()) {
+          const remMs = new Date(data.blocked_until).getTime() - Date.now();
+          const remMins = Math.max(1, Math.ceil(remMs / 60000));
+          notice.textContent = `⛔ تم إيقاف الدخول لنافذة تأكيد الشراء مؤقتاً على هذا الجهاز (المتبقي حوالي ${remMins} دقيقة).`;
+          notice.classList.remove('hidden');
+          formBody.classList.add('hidden');
+          return true;
+        }
+      } catch (e) {}
+
+      notice.classList.add('hidden');
+      formBody.classList.remove('hidden');
+      return false;
+    }
+
+    async function openGeneralCashierModal() {
+      activeCashierTarget = { storeId: null, offerId: null };
+      const wrap = document.getElementById('cashierStoreSelectWrap');
+      const targetBanner = document.getElementById('cashierTargetBanner');
+
+      wrap.classList.remove('hidden');
+      targetBanner.classList.add('hidden');
+      closeCashierStoreDropdown();
+      renderCashierStoreDropdown(allStores[0]?.id || '');
+      resetCashierFormInputs();
+      document.getElementById('cashierPinModal').classList.remove('hidden');
+      await checkDevicePurchaseBlock();
+    }
+
+    async function openOfferCashierModal(storeId, offerId, storeName, offerTitle) {
+      activeCashierTarget = { storeId, offerId };
+      closeCashierStoreDropdown();
+      document.getElementById('cashierStoreSelectWrap').classList.add('hidden');
+      const targetBanner = document.getElementById('cashierTargetBanner');
+      targetBanner.classList.remove('hidden');
+      document.getElementById('cashierTargetStoreName').textContent = `🏪 ${storeName || 'المتجر'}`;
+      document.getElementById('cashierTargetOfferTitle').textContent = offerTitle ? `العرض: ${offerTitle}` : '';
+      resetCashierFormInputs();
+      document.getElementById('cashierPinModal').classList.remove('hidden');
+      await checkDevicePurchaseBlock();
+    }
+
+    function closeCashierPinModal() {
+      closeCashierStoreDropdown();
+      document.getElementById('cashierPinModal').classList.add('hidden');
+    }
+
+    async function submitCashierVerification() {
+      const pin = (document.getElementById('cashierPinActualValue')?.value || '').trim();
+      const invoiceAmount = Number(document.getElementById('cashierInvoiceInput')?.value || 0);
+      const errBox = document.getElementById('cashierPinError');
+      const btn = document.getElementById('confirmCashierBtn');
+
+      const storeId = activeCashierTarget.storeId || document.getElementById('cashierStoreSelect')?.value;
+      const offerId = activeCashierTarget.offerId || null;
+
+      if (!storeId) {
+        errBox.textContent = 'يرجى اختيار متجر معتمد أولاً';
+        errBox.classList.remove('hidden');
+        return;
+      }
+
+      if (!invoiceAmount || invoiceAmount <= 0) {
+        errBox.textContent = 'يرجى إدخال قيمة الفاتورة أولاً';
+        errBox.classList.remove('hidden');
+        return;
+      }
+
+      if (!pin || pin.length < 4) {
+        errBox.textContent = 'يرجى إدخال الرقم السري للكاشير (4 أرقام)';
+        errBox.classList.remove('hidden');
+        return;
+      }
+
+      if (!navigator.onLine) {
+        errBox.textContent = 'يتطلب تأكيد الشراء اتصالاً بالإنترنت لتسجيل النقاط';
+        errBox.classList.remove('hidden');
+        return;
+      }
+
+      btn.disabled = true;
+      btn.textContent = 'جاري التحقق...';
+      errBox.classList.add('hidden');
+
+      try {
+        const meta = detectDeviceInfo();
+        const { data, error } = await db.rpc('verify_cashier_purchase', {
+          p_store_id: storeId,
+          p_offer_id: offerId,
+          p_pin: pin,
+          p_invoice_amount: invoiceAmount,
+          p_customer_device_id: getCustomerDeviceId(),
+          p_device_type: meta.device_type
+        });
+
+        if (error) throw error;
+
+        if (!data || !data.success) {
+          errBox.textContent = data?.message || 'الرقم السري غير صحيح';
+          errBox.classList.remove('hidden');
+          if (data?.blocked) {
+            await checkDevicePurchaseBlock();
+          }
+        } else {
+          const pts = Number(data.points_awarded || 0);
+          saveWalletState({
+            pending_amount: Number(data.pending_amount || 0),
+            cumulative_amount: Number(getWalletState().cumulative_amount || 0) + invoiceAmount
+          });
+          saveLoyaltyEntry({
+            store_name: data.store_name || 'متجر',
+            invoice_amount: invoiceAmount,
+            points: pts,
+            date: new Date().toLocaleString('ar-YE')
+          });
+          await fetchDrawAndTickets();
+          updateLoyaltyUI();
+          closeCashierPinModal();
+          closeOfferModal();
+
+          const ticketMsg = Array.isArray(data.new_tickets) && data.new_tickets.length
+            ? ` 🎫 تذكرة: ${data.new_tickets.join(', ')}`
+            : '';
+          showToast(`✅ تم التأكيد! +${pts} نقطة${ticketMsg}`);
+        }
+      } catch (e) {
+        console.error(e);
+        errBox.textContent = 'تعذر إتمام التحقق حالياً، يرجى المحاولة بعد قليل أو مراجعة الكاشير';
+        errBox.classList.remove('hidden');
+      } finally {
+        btn.disabled = false;
+        btn.textContent = '✅ تأكيد العملية وحساب النقاط';
+      }
+    }
+
+    async function openClaimModal() {
+      const devId = getCustomerDeviceId();
+      const myTickets = userTickets.filter(t => t.customer_device_id === devId);
+      const list = getLoyaltyHistory();
+      const totalPoints = list.reduce((sum, item) => sum + Number(item.points || 0), 0);
+      const ticketText = myTickets.map(t => t.ticket_code).join(' ، ') || 'غير متوفر';
+
+      if (navigator.onLine) {
+        try {
+          const meta = detectDeviceInfo();
+          await db.from('reward_redemptions').insert([{
+            draw_id: activeDraw.id || null,
+            ticket_code: myTickets[0]?.ticket_code || activeDraw.winner_ticket_code || null,
+            customer_device_id: devId,
+            device_type: meta.device_type,
+            reward_type: activeDraw.winner_device_id === devId ? 'draw_prize' : 'milestone',
+            status: 'pending'
+          }]);
+        } catch (e) {}
+      }
+
+      const msg = encodeURIComponent(
+        `✨ مطالبة بالمكافأة — سكوب صنعاء\n` +
+        `• الدورة: ${activeDraw.draw_code || 'D01'}\n` +
+        `• أرقام التأهل: ${ticketText}\n` +
+        `• إجمالي النقاط: ${totalPoints}\n` +
+        `• مرجع التحقق: ${devId}\n\n`
+      );
+      window.open(`https://wa.me/${ADS_WHATSAPP_NUMBER}?text=${msg}`, '_blank');
+    }
+
+    let myEncouragementRewards = [];
+    async function fetchMyEncouragementRewards() {
+      if (!navigator.onLine) return;
+      try {
+        const { data } = await db
+          .from('reward_redemptions')
+          .select('id, ticket_code, reward_title, reward_type, status, fulfilled_at, created_at')
+          .eq('customer_device_id', getCustomerDeviceId())
+          .eq('reward_type', 'encouragement')
+          .order('created_at', { ascending: false })
+          .limit(20);
+        if (Array.isArray(data)) myEncouragementRewards = data;
+      } catch (e) {}
+    }
+
+    async function openPointsHistoryModal() {
+      await fetchMyEncouragementRewards();
+      const list = getLoyaltyHistory();
+      const wallet = getWalletState();
+      const totalPoints = list.reduce((sum, item) => sum + Number(item.points || 0), 0);
+      const container = document.getElementById('pointsHistoryContent');
+      const myTickets = userTickets.filter(t => t.customer_device_id === getCustomerDeviceId());
+
+      const claimBtnHtml = (myTickets.length > 0 || activeDraw.winner_device_id === getCustomerDeviceId()) ? `
+        <button type="button" onclick="openClaimModal()" class="w-full bg-emerald-500 hover:bg-emerald-600 text-white font-black text-xs py-3 rounded-2xl shadow">
+          ✨ المطالبة بالمكافأة عبر واتساب الإدارة
+        </button>
+      ` : '';
+
+      const itemsHtml = list.length === 0
+        ? `<div class="text-center py-8 text-xs text-slate-500 font-bold">لم تقم بتأكيد أي عملية شراء بعد.<br/>عند شرائك من أي متجر مشارك اضغط «تأكيد شراء» عند الكاشير!</div>`
+        : list.map(item => `
+            <div class="bg-slate-50 border border-slate-200/80 rounded-2xl p-3 flex items-center justify-between gap-2">
+              <div>
+                <div class="text-xs font-black text-navy-900">🏪 ${item.store_name}</div>
+                <div class="text-[11px] text-slate-500 font-semibold mt-0.5">
+                  قيمة الفاتورة: ${formatNumber(item.invoice_amount || 0)} ر.ي • ${item.date}
+                </div>
+              </div>
+              <span class="bg-emerald-100 text-emerald-800 text-xs font-black px-2.5 py-1 rounded-xl">+${item.points} نقطة</span>
+            </div>
+          `).join('');
+
+      container.innerHTML = `
+        <div class="bg-navy-900 text-white rounded-2xl p-4 text-center space-y-1">
+          <div class="text-xs text-slate-300 font-bold">إجمالي نقاطك</div>
+          <div class="text-3xl font-black text-scoop-500">${formatNumber(totalPoints)} <span class="text-sm text-white">نقطة</span></div>
+          <div class="text-[11px] text-amber-300 font-bold">
+            حصالة الدورة: ${formatNumber(wallet.pending_amount || 0)} ر.ي • التذاكر: ${myTickets.map(t => t.ticket_code).join(' ، ') || 'لا يوجد بعد'}
+          </div>
+        </div>
+        ${claimBtnHtml}
+        ${myEncouragementRewards.length > 0 ? `
+          <div class="space-y-2">
+            <div class="text-xs font-black text-amber-800">🎁 مكافآتي التشجيعية من المنصة</div>
+            ${myEncouragementRewards.map(r => `
+              <div class="bg-amber-50 border border-amber-200 rounded-2xl p-3 flex items-center justify-between gap-2">
+                <div>
+                  <div class="text-xs font-black text-navy-900">${r.reward_title || 'مكافأة تشجيعية من منصة سكوب صنعاء'}</div>
+                  <div class="text-[11px] text-slate-600 font-semibold mt-0.5">
+                    رمز: <span class="font-mono">${r.ticket_code || '-'}</span> • ${r.fulfilled_at ? new Date(r.fulfilled_at).toLocaleString('ar-YE') : 'تم الاعتماد'}
+                  </div>
+                </div>
+                <span class="bg-amber-200/80 text-amber-950 text-[11px] font-black px-2.5 py-1 rounded-xl">تم التسليم ✓</span>
+              </div>
+            `).join('')}
+          </div>
+        ` : ''}
+        <div class="space-y-2">${itemsHtml}</div>
+      `;
+
+      document.getElementById('pointsHistoryModal').classList.remove('hidden');
+    }
+
+    let activeLoyaltyGuideTab = 'stores';
+
+    function openLoyaltyGuideModal(tab = 'stores') {
+      activeLoyaltyGuideTab = tab;
+      document.getElementById('loyaltyGuideModal').classList.remove('hidden');
+      switchLoyaltyGuideTab(tab);
+    }
+
+    function openLegalModal(type) {
+      const titleEl = document.getElementById('legalModalTitle');
+      const bodyEl = document.getElementById('legalModalBody');
+      if (!titleEl || !bodyEl) return;
+
+      if (type === 'privacy') {
+        titleEl.textContent = '🔒 سياسة الخصوصية — سكوب صنعاء';
+        bodyEl.innerHTML = `
+          <p>تعتمد منصة <strong>سكوب صنعاء (Scoop Sanaa)</strong> على معرّف تقني خاص بالجهاز (Device ID) لتشغيل نقاط الولاء، الحصالة الذكية، أرقام التأهل في القرعة، وعرض سجل مشترياتك المؤكدة دون الحاجة لإنشاء حساب معقد.</p>
+          <p>نحتفظ فقط بالبيانات التشغيلية اللازمة للتحقق من الفواتير، منع المحاولات الخاطئة المتكررة، وتحسين أداء العروض في صنعاء، ولا نبيع بياناتك لأي طرف ثالث.</p>
+          <p class="text-[11px] text-slate-400 font-bold">ملاحظة: مسح بيانات المتصفح أو تغيير الجهاز قد يغيّر ربط السجل المحلي ما لم يتم التحقق عبر مرجع الجهاز.</p>
+        `;
+      } else {
+        titleEl.textContent = '📜 الشروط وقواعد القرعة — سكوب صنعاء';
+        bodyEl.innerHTML = `
+          <p>1. تُحتسب النقاط وحصالة الفواتير فقط عند تأكيد الشراء فعلياً من المتاجر المعتمدة وإدخال الرقم السري الخاص بالكاشير.</p>
+          <p>2. تُمنح تذاكر التأهل وفق حد الدورة المعلن (${formatNumber(activeDraw.threshold_amount || 50000)} ر.ي كأساس)، ويمكن تكرار الهدف لمضاعفة فرص الفوز بالجائزة النقدية في نفس القرعة.</p>
+          <p>3. تحتفظ الإدارة بحق مراجعة العمليات غير الاعتيادية أو إيقاف الجهاز مؤقتاً عند تكرار المحاولات الخاطئة لحماية نزاهة السحب.</p>
+          <p>4. تتولى إدارة سكوب صنعاء التواصل لصرف الجوائز النقدية والمكافآت التشجيعية وفق بيانات التحقق المسجلة.</p>
+        `;
+      }
+
+      document.getElementById('legalModal').classList.remove('hidden');
+    }
+
+    function closeLegalModal() {
+      document.getElementById('legalModal').classList.add('hidden');
+    }
+
+    function closeLoyaltyGuideModal() {
+      document.getElementById('loyaltyGuideModal').classList.add('hidden');
+    }
+
+    function switchLoyaltyGuideTab(tab) {
+      activeLoyaltyGuideTab = tab;
+      const tabStores = document.getElementById('lgTab-stores');
+      const tabGuide = document.getElementById('lgTab-guide');
+      const body = document.getElementById('loyaltyGuideBody');
+      if (!tabStores || !tabGuide || !body) return;
+
+      if (tab === 'stores') {
+        tabStores.className = 'py-2 rounded-xl text-xs font-black transition bg-white text-navy-900 shadow-sm';
+        tabGuide.className = 'py-2 rounded-xl text-xs font-bold transition text-slate-500 hover:text-navy-900';
+
+        if (!allStores.length) {
+          body.innerHTML = `<div class="text-center py-10 text-xs font-bold text-slate-400">لا توجد متاجر معتمدة للولاء حالياً</div>`;
+          return;
+        }
+
+        body.innerHTML = `
+          <p class="text-[11px] font-bold text-slate-500 mb-1">
+            اشترِ من أي متجر من المتاجر التالية وأكّد فاتورتك عند الكاشير لجمع النقاط والتأهل للقرعة:
+          </p>
+          <div class="space-y-2.5">
+            ${allStores.map(s => {
+              const safeName = String(s.name_ar || 'المتجر').replace(/'/g, "\'");
+              const unitAmt = Number(s.unit_amount || 1000);
+              const ptsPerUnit = Number(s.points_per_unit || 1);
+              return `
+                <div class="bg-slate-50 border border-slate-200/80 rounded-2xl p-3.5 space-y-2.5">
+                  <div class="flex items-start justify-between gap-2">
+                    <div class="space-y-0.5 min-w-0">
+                      <div class="text-xs sm:text-sm font-black text-navy-900">🏪 ${s.name_ar}</div>
+                      <div class="text-[11px] font-bold text-slate-600">
+                        📍 ${s.district ? `حي ${s.district}` : 'صنعاء'}${s.address_text ? ` — ${s.address_text}` : ''}
+                      </div>
+                      ${s.branches_note ? `<div class="text-[10px] font-semibold text-slate-500">ℹ️ ${s.branches_note}</div>` : ''}
+                    </div>
+                    <span class="shrink-0 bg-scoop-50 text-scoop-600 border border-orange-200 text-[10px] font-black px-2 py-1 rounded-xl">
+                      +${ptsPerUnit} / ${formatNumber(unitAmt)} ر.ي
+                    </span>
+                  </div>
+                  <div class="flex items-center gap-2 pt-1 border-t border-slate-200/60">
+                    <button
+                      type="button"
+                      onclick="closeLoyaltyGuideModal(); openOfferCashierModal('${s.id}', null, '${safeName}', 'شراء مباشر من المتجر')"
+                      class="flex-1 bg-scoop-500 hover:bg-scoop-600 text-white text-[11px] font-black py-2 rounded-xl transition"
+                    >
+                      🎟️ تأكيد شراء هنا
+                    </button>
+                    ${s.map_url ? `
+                      <a
+                        href="${s.map_url}"
+                        target="_blank"
+                        rel="noopener"
+                        class="bg-white hover:bg-slate-100 border border-slate-300 text-navy-900 text-[11px] font-extrabold px-3.5 py-2 rounded-xl transition"
+                      >
+                        🗺️ الموقع
+                      </a>
+                    ` : ''}
+                  </div>
+                </div>
+              `;
+            }).join('')}
+          </div>
+        `;
+      } else {
+        tabGuide.className = 'py-2 rounded-xl text-xs font-black transition bg-white text-navy-900 shadow-sm';
+        tabStores.className = 'py-2 rounded-xl text-xs font-bold transition text-slate-500 hover:text-navy-900';
+
+        const threshold = Number(activeDraw.threshold_amount || 50000);
+        const goalPoints = Math.max(1, Math.round(threshold / 1000));
+
+        body.innerHTML = `
+          <div class="space-y-2.5 text-xs">
+            <div class="bg-slate-50 border border-slate-200/80 rounded-2xl p-3.5 flex items-start gap-3">
+              <div class="w-7 h-7 rounded-xl bg-navy-900 text-white font-black flex items-center justify-center shrink-0">1</div>
+              <div>
+                <div class="font-black text-navy-900">اشترِ من متجر معتمد</div>
+                <p class="text-[11px] text-slate-600 font-semibold mt-0.5 leading-relaxed">
+                  اختر أي متجر من تبويبة <strong>«المتاجر المعتمدة»</strong> أو أي عرض يحمل شارة <strong>«🏆 نقاط وقرعة»</strong>.
+                </p>
+              </div>
+            </div>
+
+            <div class="bg-slate-50 border border-slate-200/80 rounded-2xl p-3.5 flex items-start gap-3">
+              <div class="w-7 h-7 rounded-xl bg-scoop-500 text-white font-black flex items-center justify-center shrink-0">2</div>
+              <div>
+                <div class="font-black text-navy-900">أكّد الشراء عند الكاشير</div>
+                <p class="text-[11px] text-slate-600 font-semibold mt-0.5 leading-relaxed">
+                  اضغط <strong>«تأكيد شراء»</strong>، أدخل قيمة الفاتورة، ثم أعطِ الجوال للكاشير لإدخال الرقم السري الخاص بالمتجر.
+                </p>
+              </div>
+            </div>
+
+            <div class="bg-slate-50 border border-slate-200/80 rounded-2xl p-3.5 flex items-start gap-3">
+              <div class="w-7 h-7 rounded-xl bg-emerald-600 text-white font-black flex items-center justify-center shrink-0">3</div>
+              <div>
+                <div class="font-black text-navy-900">احصل على النقاط + الحصالة الذكية</div>
+                <p class="text-[11px] text-slate-600 font-semibold mt-0.5 leading-relaxed">
+                  تُحسب النقاط تلقائياً حسب قيمة الفاتورة (الأساس: نقطة لكل 1,000 ر.ي). وإذا كانت الفاتورة أقل من قيمة النقطة، يُحفظ المبلغ في <strong>حصالتك</strong> ويُجمع مع مشترياتك التالية حتى لا يضيع عليك أي ريال!
+                </p>
+              </div>
+            </div>
+
+            <div class="bg-slate-50 border border-slate-200/80 rounded-2xl p-3.5 flex items-start gap-3">
+              <div class="w-7 h-7 rounded-xl bg-amber-500 text-white font-black flex items-center justify-center shrink-0">4</div>
+              <div>
+                <div class="font-black text-navy-900">التأهل للقرعة ومضاعفة الفرص</div>
+                <p class="text-[11px] text-slate-600 font-semibold mt-0.5 leading-relaxed">
+                  عند وصولك إلى <strong>${formatNumber(goalPoints)} نقطة</strong> (${formatNumber(threshold)} ر.ي) تحصل على <strong>تذكرة تأهل</strong> تلقائياً في القرعة (${activeDraw.draw_code || 'D01'}) للفوز بـ <strong>الجائزة النقدية</strong>. وكلما كررت الهدف، حصلت على تذكرة إضافية لمضاعفة فرصك للفوز بالجائزة النقدية في نفس القرعة.
+                </p>
+              </div>
+            </div>
+
+            <div class="bg-amber-50 border border-amber-200 rounded-2xl p-3.5 flex items-start gap-3">
+              <div class="text-lg shrink-0">🎁</div>
+              <div>
+                <div class="font-black text-amber-950">المكافآت التشجيعية</div>
+                <p class="text-[11px] text-amber-900 font-semibold mt-0.5 leading-relaxed">
+                  حتى لو لم تصل بعد إلى حد القرعة، تتابع منصة <strong>سكوب صنعاء</strong> أكثر الأجهزة تفاعلاً وتمنح <strong>مكافآت نقدية تشجيعية</strong> تظهر مباشرة في شاشة <strong>«نقاطي»</strong>.
+                </p>
+              </div>
+            </div>
+
+            <button
+              type="button"
+              onclick="switchLoyaltyGuideTab('stores')"
+              class="w-full bg-navy-900 hover:bg-navy-800 text-white font-black text-xs py-3 rounded-2xl transition"
+            >
+              🏪 استعراض المتاجر المعتمدة الآن
+            </button>
+          </div>
+        `;
+      }
+    }
+
+    function closePointsHistoryModal() {
+      document.getElementById('pointsHistoryModal').classList.add('hidden');
+    }
+
+    function detectDeviceInfo() {
+      const ua = navigator.userAgent || '';
+      const isStandalone = window.matchMedia('(display-mode: standalone)').matches || window.navigator.standalone === true;
+      let deviceType = 'كمبيوتر';
+
+      if (/iPad|Tablet/i.test(ua) || (/Android/i.test(ua) && !/Mobile/i.test(ua))) {
+        deviceType = 'تابلت';
+      } else if (/iPhone|iPod/i.test(ua)) {
+        deviceType = 'آيفون';
+      } else if (/Android/i.test(ua)) {
+        deviceType = 'موبايل أندرويد';
+      }
+
+      const tz = Intl.DateTimeFormat().resolvedOptions().timeZone || 'Asia/Aden';
+      const lang = navigator.language || 'ar';
+      let source = 'زيارة مباشرة';
+      if (isStandalone) {
+        source = 'التطبيق المثبت (PWA)';
+      } else if (document.referrer) {
+        try {
+          source = new URL(document.referrer).hostname || 'رابط خارجي';
+        } catch {
+          source = 'رابط خارجي';
+        }
+      }
+
+      return {
+        device_type: deviceType,
+        timezone: tz,
+        locale: lang,
+        entry_source: source
+      };
+    }
+
+    function normalizeWhatsAppPhone(raw) {
+      let digits = String(raw || '').replace(/\D/g, '');
+      if (!digits) return '';
+      while (digits.startsWith('00')) digits = digits.slice(2);
+      if (digits.startsWith('0') && digits.length === 10) {
+        digits = '967' + digits.slice(1);
+      } else if (digits.length === 9 && digits.startsWith('7')) {
+        digits = '967' + digits;
+      }
+      return digits;
+    }
+
+    const DEMO_OFFERS = [
+      {
+        id: 'demo-1',
+        store_id: 'demo-store-1',
+        title: 'سلة رمضان والأسرة التوفيرية المتكاملة (14 صنف)',
+        description: 'تشمل أرز بسمتي 10 كجم، زيت طبخ 4 لتر، سكر 5 كجم، حليب مجفف، تمر فاخر، ومعلبات متنوعة بأقل من سعر الجملة.',
+        image_url: 'https://images.unsplash.com/photo-1542838132-92c53300491e?auto=format&fit=crop&w=800&q=80',
+        gallery_urls: [],
+        video_url: null,
+        old_price: 42000,
+        new_price: 34500,
+        currency: 'ر.ي',
+        end_date: null,
+        is_featured: true,
+        views_count: 342,
+        category_id: 'cat-1',
+        stores: {
+          id: 'demo-store-1',
+          name_ar: 'هايبر المستهلك',
+          district: 'السبعين',
+          address_text: 'جولة المصباحي - جوار جسر السبعين',
+          branches_note: 'متوفر في فرع السبعين وفرع شملان',
+          whatsapp: '967770000001',
+          map_url: 'https://maps.google.com/?q=Sanaa',
+          is_verified: true,
+          is_loyalty_enabled: true,
+          default_points: 50
+        }
+      }
+    ];
+
+    function updateOfflineStatusUI() {
+      const banner = document.getElementById('offlineBanner');
+      if (!banner) return;
+      banner.classList.toggle('hidden', navigator.onLine);
+    }
+
+    function closeAllFilterDropdowns() {
+      ['district', 'sort'].forEach(name => {
+        const menu = document.getElementById(`${name}FilterMenu`);
+        const arrow = document.getElementById(`${name}FilterArrow`);
+        if (menu) menu.classList.add('hidden');
+        if (arrow) arrow.classList.remove('rotate-180');
+      });
+      activeFilterDropdown = null;
+    }
+
+    function toggleCustomFilterDropdown(name) {
+      const same = activeFilterDropdown === name;
+      closeAllFilterDropdowns();
+      if (same) return;
+
+      const menu = document.getElementById(`${name}FilterMenu`);
+      const arrow = document.getElementById(`${name}FilterArrow`);
+      if (menu) {
+        menu.classList.remove('hidden');
+        if (arrow) arrow.classList.add('rotate-180');
+        activeFilterDropdown = name;
+      }
+    }
+
+    document.addEventListener('click', function(e) {
+      if (!e.target.closest('[data-custom-dropdown]')) {
+        closeAllFilterDropdowns();
+      }
+      if (!e.target.closest('[data-cashier-dropdown]')) {
+        closeCashierStoreDropdown();
+      }
+    });
+
+    function selectSortOption(val) {
+      document.getElementById('sortFilter').value = val;
+      renderSortDropdownMenu();
+      closeAllFilterDropdowns();
+      applyFilters();
+    }
+
+    function renderSortDropdownMenu() {
+      const currentVal = document.getElementById('sortFilter')?.value || 'latest';
+      const label = document.getElementById('sortFilterLabel');
+      const menu = document.getElementById('sortFilterMenu');
+      const active = SORT_OPTIONS.find(o => o.value === currentVal) || SORT_OPTIONS[0];
+      if (label) label.textContent = active.label;
+      if (!menu) return;
+
+      menu.innerHTML = SORT_OPTIONS.map(opt => {
+        const isSel = opt.value === currentVal;
+        return `
+          <button
+            type="button"
+            onclick="selectSortOption('${opt.value}')"
+            class="w-full text-right px-3 py-2 rounded-xl text-xs font-bold flex items-center justify-between transition ${
+              isSel ? 'bg-scoop-50 text-scoop-600 font-black' : 'text-slate-700 hover:bg-slate-100'
+            }"
+          >
+            <span>${opt.label}</span>
+            ${isSel ? '<span class="text-scoop-500">✓</span>' : ''}
+          </button>
+        `;
+      }).join('');
+    }
+
+    function getTodayISO() {
+      const now = new Date();
+      const offsetMs = now.getTimezoneOffset() * 60000;
+      return new Date(now.getTime() - offsetMs).toISOString().split('T')[0];
+    }
+
+    function getOfferValidity(offer) {
+      const today = getTodayISO();
+      const endDate = offer.end_date || null;
+
+      if (endDate && endDate < today) {
+        return {
+          isExpired: true,
+          badgeText: 'منتهي',
+          labelText: `انتهى بتاريخ ${endDate}`,
+          badgeClass: 'bg-red-600/90 text-white',
+          labelClass: 'text-red-600'
+        };
+      }
+
+      if (endDate === today) {
+        return {
+          isExpired: false,
+          badgeText: 'ينتهي اليوم',
+          labelText: `سارٍ حتى اليوم (${endDate})`,
+          badgeClass: 'bg-amber-500 text-white',
+          labelClass: 'text-amber-700'
+        };
+      }
+
+      if (endDate) {
+        return {
+          isExpired: false,
+          badgeText: `سارٍ حتى ${endDate}`,
+          labelText: `سارٍ حتى ${endDate}`,
+          badgeClass: 'bg-emerald-600/90 text-white',
+          labelClass: 'text-emerald-700'
+        };
+      }
+
+      return {
+        isExpired: false,
+        badgeText: 'العرض ساري',
+        labelText: 'العرض ساري حالياً',
+        badgeClass: 'bg-emerald-600/90 text-white',
+        labelClass: 'text-emerald-700'
+      };
+    }
+
+    function showToast(msg) {
+      const box = document.getElementById('toastBox');
+      if (!box) return;
+      box.textContent = msg;
+      box.classList.remove('hidden');
+      setTimeout(() => box.classList.add('hidden'), 2600);
+    }
+
+    function setupQrSection() {
+      const pageUrl = window.location.href;
+      const qrSrc = `https://api.qrserver.com/v1/create-qr-code/?size=220x220&margin=8&data=${encodeURIComponent(pageUrl)}`;
+      const img = document.getElementById('qrCodeImg');
+      const dl = document.getElementById('qrDownloadBtn');
+      if (img) img.src = qrSrc;
+      if (dl) dl.href = qrSrc;
+    }
+
+    async function copyPlatformUrl() {
+      try {
+        await navigator.clipboard.writeText(window.location.href);
+        showToast('تم نسخ رابط سكوب صنعاء ✅');
+      } catch {
+        showToast(window.location.href);
+      }
+    }
+
+    function submitAdRequest(e) {
+      e.preventDefault();
+      const storeName = document.getElementById('adStoreInput').value.trim();
+      const district = document.getElementById('adDistrictInput').value.trim();
+      const adType = document.getElementById('adTypeInput').value;
+
+      const text = encodeURIComponent(
+        `مرحباً بإدارة سكوب صنعاء، أود طلب إعلان:\n• المتجر: ${storeName}\n• الحي في صنعاء: ${district}\n• نوع الإعلان: ${adType}\n\nموقع سكوب صنعاء:\n${window.location.href}\n\n`
+      );
+      window.open(`https://wa.me/${ADS_WHATSAPP_NUMBER}?text=${text}`, '_blank');
+    }
+
+    function evaluateNewOffersAlert(realOffers) {
+      const banner = document.getElementById('newOffersBanner');
+      const textEl = document.getElementById('newOffersText');
+      if (!banner || !textEl) return;
+
+      const prevIds = JSON.parse(localStorage.getItem(CACHE_KEYS.lastSeenOffers) || 'null');
+      const currentIds = realOffers.map(o => String(o.id));
+
+      if (Array.isArray(prevIds) && prevIds.length > 0) {
+        const prevSet = new Set(prevIds.map(String));
+        const added = realOffers.filter(o => !prevSet.has(String(o.id)));
+        newOfferIdsSet = new Set(added.map(o => String(o.id)));
+
+        const dismissedSignature = sessionStorage.getItem(CACHE_KEYS.dismissedNewBanner);
+        const currentSignature = added.map(o => o.id).join(',');
+
+        if (added.length > 0 && dismissedSignature !== currentSignature) {
+          textEl.textContent = `🆕 تمت إضافة ${added.length} ${added.length === 1 ? 'عرض جديد' : 'عروض جديدة'} في سكوب صنعاء منذ آخر زيارة!`;
+          banner.classList.remove('hidden');
+        } else {
+          banner.classList.add('hidden');
+        }
+      } else {
+        newOfferIdsSet = new Set();
+        banner.classList.add('hidden');
+      }
+
+      localStorage.setItem(CACHE_KEYS.lastSeenOffers, JSON.stringify(currentIds));
+    }
+
+    function dismissNewOffersBanner() {
+      const banner = document.getElementById('newOffersBanner');
+      if (banner) banner.classList.add('hidden');
+      const sig = Array.from(newOfferIdsSet).join(',');
+      sessionStorage.setItem(CACHE_KEYS.dismissedNewBanner, sig);
+    }
+
+    async function fetchDrawAndTickets() {
+      if (!navigator.onLine) return;
+      try {
+        const { data: draws } = await db
+          .from('loyalty_draws')
+          .select('*')
+          .order('created_at', { ascending: false })
+          .limit(1);
+
+        if (Array.isArray(draws) && draws.length > 0) {
+          activeDraw = draws[0];
+
+          const { data: tickets } = await db
+            .from('draw_tickets')
+            .select('ticket_code, customer_device_id, is_winner')
+            .eq('draw_id', activeDraw.id);
+
+          if (Array.isArray(tickets)) {
+            userTickets = tickets;
+          }
+
+          const { data: wallet } = await db
+            .from('customer_draw_wallets')
+            .select('pending_amount, cumulative_amount')
+            .eq('draw_id', activeDraw.id)
+            .eq('customer_device_id', getCustomerDeviceId())
+            .maybeSingle();
+
+          if (wallet) {
+            saveWalletState({
+              pending_amount: Number(wallet.pending_amount || 0),
+              cumulative_amount: Number(wallet.cumulative_amount || 0)
+            });
+          }
+        }
+      } catch (e) {}
+    }
+
+    async function initApp() {
+      updateOfflineStatusUI();
+      updateLoyaltyUI();
+      renderSortDropdownMenu();
+      setupQrSection();
+      updateSavedBadge();
+      await Promise.all([fetchCategories(), fetchDistricts(), fetchStoresList(), fetchDrawAndTickets()]);
+      updateLoyaltyUI();
+      setInterval(updateCountdownLabel, 60000);
+      await fetchOffers();
+    }
+
+    async function fetchStoresList() {
+      const cached = JSON.parse(localStorage.getItem(CACHE_KEYS.stores) || 'null');
+      if (Array.isArray(cached)) {
+        allStores = cached;
+      }
+
+      try {
+        const { data, error } = await db
+          .from('stores')
+          .select('id, name_ar, district, address_text, branches_note, map_url, default_points, points_per_unit, unit_amount, is_loyalty_enabled')
+          .eq('is_loyalty_enabled', true)
+          .order('name_ar', { ascending: true });
+
+        if (!error && Array.isArray(data)) {
+          allStores = data;
+          localStorage.setItem(CACHE_KEYS.stores, JSON.stringify(data));
+        }
+      } catch (e) {
+        console.error('Error fetching stores:', e);
+      }
+    }
+
+    async function fetchDistricts() {
+      const cached = JSON.parse(localStorage.getItem(CACHE_KEYS.districts) || 'null');
+      if (Array.isArray(cached) && cached.length) {
+        dbDistricts = cached;
+      }
+
+      try {
+        const { data, error } = await db
+          .from('districts')
+          .select('name_ar')
+          .order('sort_order', { ascending: true })
+          .order('created_at', { ascending: true });
+
+        if (!error && Array.isArray(data)) {
+          dbDistricts = data.map(d => (d.name_ar || '').trim()).filter(Boolean);
+          localStorage.setItem(CACHE_KEYS.districts, JSON.stringify(dbDistricts));
+        }
+      } catch (e) {
+        console.error('Error fetching districts:', e);
+      }
+    }
+
+    async function fetchCategories() {
+      const cached = JSON.parse(localStorage.getItem(CACHE_KEYS.categories) || 'null');
+      if (Array.isArray(cached) && cached.length) {
+        allCategories = cached;
+        renderCategories();
+      }
+
+      try {
+        const { data, error } = await db
+          .from('categories')
+          .select('id, name_ar, icon')
+          .order('sort_order', { ascending: true });
+
+        if (!error && data && data.length > 0) {
+          allCategories = data;
+          localStorage.setItem(CACHE_KEYS.categories, JSON.stringify(data));
+        } else if (!allCategories.length) {
+          allCategories = [
+            { id: 'cat-1', name_ar: 'الهايبرات والغذائية', icon: '🛒' },
+            { id: 'cat-2', name_ar: 'الإلكترونيات والطاقة', icon: '⚡' },
+            { id: 'cat-3', name_ar: 'المطاعم والكافيهات', icon: '🍔' },
+            { id: 'cat-4', name_ar: 'معارض السيارات', icon: '🚗' }
+          ];
+        }
+        renderCategories();
+      } catch (e) {
+        console.error('Error fetching categories:', e);
+      }
+    }
+
+    async function fetchOffers() {
+      const cachedOffers = JSON.parse(localStorage.getItem(CACHE_KEYS.offers) || 'null');
+
+      try {
+        const { data, error } = await db
+          .from('offers')
+          .select(`
+            id, store_id, title, description, image_url, gallery_urls, video_url,
+            old_price, new_price, currency, end_date, is_featured, views_count, category_id,
+            stores (id, name_ar, district, address_text, branches_note, whatsapp, map_url, is_verified, is_loyalty_enabled, default_points)
+          `)
+          .order('created_at', { ascending: false });
+
+        if (!error && data && data.length > 0) {
+          isDemoMode = false;
+          allOffers = data;
+          localStorage.setItem(CACHE_KEYS.offers, JSON.stringify(data));
+          document.getElementById('demoBanner').classList.add('hidden');
+          evaluateNewOffersAlert(data);
+        } else if (Array.isArray(cachedOffers) && cachedOffers.length > 0) {
+          isDemoMode = false;
+          allOffers = cachedOffers;
+          document.getElementById('demoBanner').classList.add('hidden');
+        } else {
+          isDemoMode = true;
+          allOffers = DEMO_OFFERS;
+          document.getElementById('demoBanner').classList.remove('hidden');
+        }
+      } catch (e) {
+        console.error('Error fetching offers:', e);
+        if (Array.isArray(cachedOffers) && cachedOffers.length > 0) {
+          isDemoMode = false;
+          allOffers = cachedOffers;
+          document.getElementById('demoBanner').classList.add('hidden');
+        } else {
+          isDemoMode = true;
+          allOffers = DEMO_OFFERS;
+          document.getElementById('demoBanner').classList.remove('hidden');
+        }
+      }
+
+      populateDistrictFilter();
+      renderLiveTicker();
+      applyFilters();
+    }
+
+    function renderLiveTicker() {
+      const box = document.getElementById('liveTickerBox');
+      const track = document.getElementById('liveTickerTrack');
+      if (!box || !track) return;
+
+      const activeOffers = allOffers.filter(o => !getOfferValidity(o).isExpired);
+      const featuredFirst = activeOffers.filter(o => o.is_featured);
+      const list = (featuredFirst.length ? featuredFirst : activeOffers).slice(0, 6);
+
+      if (!list.length) {
+        box.classList.add('hidden');
+        return;
+      }
+
+      const cardsHtml = list.map(offer => {
+        const discount = calcDiscount(offer.old_price, offer.new_price);
+        return `
+          <button
+            type="button"
+            onclick="openOfferModal('${offer.id}')"
+            class="shrink-0 flex items-center gap-2 bg-navy-900 hover:bg-slate-900 border border-slate-700/80 rounded-xl px-2.5 py-1.5 text-right transition"
+          >
+            <img src="${offer.image_url}" alt="${offer.title}" class="w-7 h-7 rounded-lg object-cover shrink-0" loading="lazy" />
+            <div class="leading-tight">
+              <div class="text-[11px] font-black text-white truncate max-w-[155px]">${offer.title}</div>
+              <div class="text-[10px] font-extrabold text-scoop-500">
+                ${formatNumber(offer.new_price)} ${offer.currency || 'ر.ي'}
+                ${discount > 0 ? `• خصم ${discount}%` : ''}
+              </div>
+            </div>
+          </button>
+        `;
+      }).join('');
+
+      track.innerHTML = cardsHtml + cardsHtml;
+      box.classList.remove('hidden');
+    }
+
+    let availableDistricts = ['حدة', 'السبعين', 'الستين', 'شملان', 'التحرير', 'عصر'];
+
+    function selectDistrictValue(value) {
+      document.getElementById('districtFilter').value = value;
+      renderDistrictDropdownMenu();
+      closeAllFilterDropdowns();
+      applyFilters();
+    }
+
+    function renderDistrictDropdownMenu() {
+      const hiddenInput = document.getElementById('districtFilter');
+      const label = document.getElementById('districtFilterLabel');
+      const menu = document.getElementById('districtFilterMenu');
+      if (!hiddenInput || !label || !menu) return;
+
+      const currentValue = hiddenInput.value || 'all';
+      const options = [
+        { value: 'all', label: '📍 كل أحياء صنعاء' },
+        ...availableDistricts.map(d => ({ value: d, label: `📍 ${d}` }))
+      ];
+
+      const activeOpt = options.find(o => o.value === currentValue) || options[0];
+      label.textContent = activeOpt.label;
+
+      menu.innerHTML = options.map(opt => {
+        const active = opt.value === currentValue;
+        const safeVal = String(opt.value).replace(/\\/g, '\\\\').replace(/'/g, "\\'");
+        return `
+          <button
+            type="button"
+            onclick="selectDistrictValue('${safeVal}')"
+            class="w-full text-right px-3 py-2 rounded-xl text-xs font-bold flex items-center justify-between transition ${
+              active ? 'bg-scoop-50 text-scoop-600 font-black' : 'text-slate-700 hover:bg-slate-100'
+            }"
+          >
+            <span>${opt.label}</span>
+            ${active ? '<span class="text-scoop-500">✓</span>' : ''}
+          </button>
+        `;
+      }).join('');
+    }
+
+    function populateDistrictFilter() {
+      const input = document.getElementById('districtFilter');
+      const currentValue = input ? input.value : 'all';
+
+      const fallbackDistricts = ['حدة', 'السبعين', 'الستين', 'شملان', 'التحرير', 'عصر'];
+      const dynamicDistricts = allOffers
+        .map(o => (o.stores?.district || '').trim())
+        .filter(Boolean);
+
+      availableDistricts = dbDistricts.length
+        ? [...new Set([...dbDistricts, ...dynamicDistricts])]
+        : [...new Set([...fallbackDistricts, ...dynamicDistricts])];
+
+      if (input) {
+        if (currentValue !== 'all' && !availableDistricts.includes(currentValue)) {
+          input.value = 'all';
+        }
+      }
+      renderDistrictDropdownMenu();
+    }
+
+    function renderCategories() {
+      const container = document.getElementById('categoriesContainer');
+      const allBtnClass = selectedCategory === 'all'
+        ? 'bg-navy-900 text-white shadow-sm'
+        : 'bg-slate-100 text-slate-700 hover:bg-slate-200';
+
+      let html = `
+        <button onclick="selectCategory('all')" class="shrink-0 px-3.5 py-1.5 rounded-xl text-xs font-extrabold transition ${allBtnClass}">
+          ✨ الكل
+        </button>
+      `;
+
+      allCategories.forEach(cat => {
+        const isActive = selectedCategory === cat.id;
+        const btnClass = isActive
+          ? 'bg-scoop-500 text-white shadow-sm shadow-orange-500/20'
+          : 'bg-slate-100 text-slate-700 hover:bg-slate-200';
+        html += `
+          <button onclick="selectCategory('${cat.id}')" class="shrink-0 px-3.5 py-1.5 rounded-xl text-xs font-extrabold transition flex items-center gap-1.5 ${btnClass}">
+            <span>${cat.icon}</span>
+            <span>${cat.name_ar}</span>
+          </button>
+        `;
+      });
+
+      container.innerHTML = html;
+    }
+
+    function selectCategory(catId) {
+      selectedCategory = catId;
+      renderCategories();
+      applyFilters();
+    }
+
+    function switchTab(tab) {
+      currentTab = tab;
+      ['all', 'featured', 'saved'].forEach(t => {
+        const el = document.getElementById(`nav-${t}`);
+        if (!el) return;
+        if (t === tab) {
+          el.classList.remove('text-slate-500', 'font-bold');
+          el.classList.add('text-scoop-600', 'font-extrabold');
+        } else {
+          el.classList.remove('text-scoop-600', 'font-extrabold');
+          el.classList.add('text-slate-500', 'font-bold');
+        }
+      });
+
+      const titleMap = {
+        all: '🔥 أحدث العروض في صنعاء',
+        featured: '⚡ العروض المميزة والأقوى خصماً',
+        saved: '🔖 عروضي المحفوظة'
+      };
+      document.getElementById('sectionTitle').textContent = titleMap[tab];
+      applyFilters();
+    }
+
+    function applyFilters() {
+      const query = document.getElementById('searchInput').value.trim().toLowerCase();
+      const district = document.getElementById('districtFilter').value;
+      const sortBy = document.getElementById('sortFilter')?.value || 'latest';
+      const hideExpired = document.getElementById('hideExpiredCheck')?.checked ?? true;
+
+      const featuredSection = document.getElementById('featuredSection');
+      const featuredGrid = document.getElementById('featuredGrid');
+      const featuredItems = allOffers.filter(o => o.is_featured && (!hideExpired || !getOfferValidity(o).isExpired));
+      if (currentTab === 'all' && selectedCategory === 'all' && district === 'all' && !query && featuredItems.length > 0) {
+        featuredSection.classList.remove('hidden');
+        featuredGrid.innerHTML = featuredItems.slice(0, 2).map(buildOfferCardHtml).join('');
+      } else {
+        featuredSection.classList.add('hidden');
+      }
+
+      let filtered = allOffers.filter(offer => {
+        const validity = getOfferValidity(offer);
+        if (hideExpired && validity.isExpired && currentTab !== 'saved') return false;
+        if (currentTab === 'featured' && !offer.is_featured) return false;
+        if (currentTab === 'saved' && !savedOfferIds.includes(offer.id)) return false;
+        if (selectedCategory !== 'all' && offer.category_id !== selectedCategory) return false;
+
+        const storeDistrict = offer.stores?.district || '';
+        if (district !== 'all' && !storeDistrict.includes(district)) return false;
+
+        if (query) {
+          const inTitle = (offer.title || '').toLowerCase().includes(query);
+          const inDesc = (offer.description || '').toLowerCase().includes(query);
+          const inStore = (offer.stores?.name_ar || '').toLowerCase().includes(query);
+          if (!inTitle && !inDesc && !inStore) return false;
+        }
+
+        return true;
+      });
+
+      if (sortBy === 'discount') {
+        filtered.sort((a, b) => calcDiscount(b.old_price, b.new_price) - calcDiscount(a.old_price, a.new_price));
+      } else if (sortBy === 'price_asc') {
+        filtered.sort((a, b) => Number(a.new_price) - Number(b.new_price));
+      } else if (sortBy === 'ending_soon') {
+        filtered.sort((a, b) => {
+          if (!a.end_date && !b.end_date) return 0;
+          if (!a.end_date) return 1;
+          if (!b.end_date) return -1;
+          return a.end_date.localeCompare(b.end_date);
+        });
+      }
+
+      renderOffers(filtered);
+    }
+
+    function resetFilters() {
+      document.getElementById('searchInput').value = '';
+      document.getElementById('districtFilter').value = 'all';
+      if (document.getElementById('sortFilter')) document.getElementById('sortFilter').value = 'latest';
+      if (document.getElementById('hideExpiredCheck')) document.getElementById('hideExpiredCheck').checked = true;
+      renderDistrictDropdownMenu();
+      renderSortDropdownMenu();
+      selectedCategory = 'all';
+      currentTab = 'all';
+      renderCategories();
+      switchTab('all');
+    }
+
+    function calcDiscount(oldPrice, newPrice) {
+      if (!oldPrice || oldPrice <= newPrice) return 0;
+      return Math.round(((oldPrice - newPrice) / oldPrice) * 100);
+    }
+
+    function formatNumber(num) {
+      return Number(num).toLocaleString('en-US');
+    }
+
+    function buildOfferCardHtml(offer) {
+      const discount = calcDiscount(offer.old_price, offer.new_price);
+      const validity = getOfferValidity(offer);
+      const isSaved = savedOfferIds.includes(offer.id);
+      const isNew = newOfferIdsSet.has(String(offer.id));
+      const store = offer.stores || {};
+      const isLoyaltyStore = store.is_loyalty_enabled !== false;
+      const hasExtraImgs = Array.isArray(offer.gallery_urls) && offer.gallery_urls.length > 0;
+      const hasVideo = Boolean(offer.video_url);
+      const cleanPhone = normalizeWhatsAppPhone(store.whatsapp);
+
+      return `
+        <article class="bg-white rounded-2xl overflow-hidden shadow-sm hover:shadow-md transition border border-slate-200/70 flex flex-col justify-between">
+          <div>
+            <div class="relative h-44 bg-slate-100 cursor-pointer" onclick="openOfferModal('${offer.id}')">
+              <img src="${offer.image_url}" alt="${offer.title}" class="w-full h-full object-cover" loading="lazy" />
+
+              <div class="absolute top-3 right-3 flex items-center gap-1.5 flex-wrap">
+                ${isNew ? `
+                  <span class="bg-emerald-500 text-white text-[10px] font-black px-2 py-1 rounded-xl shadow">
+                    🆕 جديد
+                  </span>
+                ` : ''}
+                ${discount > 0 ? `
+                  <span class="bg-scoop-600 text-white text-xs font-black px-2.5 py-1 rounded-xl shadow-md">
+                    وفر ${discount}%
+                  </span>
+                ` : ''}
+                ${isLoyaltyStore ? `
+                  <span class="bg-navy-900/90 text-amber-300 text-[10px] font-black px-2 py-1 rounded-xl shadow">
+                    🏆 نقاط وقرعة
+                  </span>
+                ` : ''}
+                ${hasExtraImgs ? `
+                  <span class="bg-navy-900/80 text-white text-[10px] font-extrabold px-2 py-1 rounded-xl">
+                    🖼️ +${offer.gallery_urls.length}
+                  </span>
+                ` : ''}
+                ${hasVideo ? `
+                  <span class="bg-purple-600/90 text-white text-[10px] font-extrabold px-2 py-1 rounded-xl">
+                    🎥 فيديو
+                  </span>
+                ` : ''}
+              </div>
+
+              <button onclick="event.stopPropagation(); toggleSave('${offer.id}')" class="absolute top-3 left-3 w-8 h-8 rounded-full bg-white/90 backdrop-blur flex items-center justify-center shadow text-sm">
+                ${isSaved ? '❤️' : '🤍'}
+              </button>
+
+              <div class="absolute bottom-2.5 inset-x-3 flex items-center justify-between gap-2">
+                ${store.district ? `
+                  <span class="bg-navy-900/85 backdrop-blur-sm text-white text-[11px] font-bold px-2.5 py-0.5 rounded-lg">
+                    📍 ${store.district}
+                  </span>
+                ` : '<span></span>'}
+                <span class="${validity.badgeClass} backdrop-blur-sm text-[10px] font-extrabold px-2.5 py-0.5 rounded-lg shadow">
+                  ${validity.badgeText}
+                </span>
+              </div>
+            </div>
+
+            <div class="p-3.5 cursor-pointer" onclick="openOfferModal('${offer.id}')">
+              <div class="flex items-center justify-between gap-1.5 text-xs font-bold text-slate-500 mb-1">
+                <span class="truncate">🏪 ${store.name_ar || 'متجر معتمد'} ${store.is_verified ? '<span class="text-sky-500" title="متجر موثق">✔</span>' : ''}</span>
+              </div>
+
+              <h3 class="font-extrabold text-navy-900 text-sm leading-snug line-clamp-2 mb-2">
+                ${offer.title}
+              </h3>
+
+              <div class="flex items-baseline gap-2">
+                <span class="text-lg font-black text-scoop-600">
+                  ${formatNumber(offer.new_price)} <span class="text-xs font-bold">${offer.currency || 'ر.ي'}</span>
+                </span>
+                ${offer.old_price ? `
+                  <span class="text-xs text-slate-400 line-through font-semibold">
+                    ${formatNumber(offer.old_price)} ${offer.currency || 'ر.ي'}
+                  </span>
+                ` : ''}
+              </div>
+            </div>
+          </div>
+
+          <div class="px-3.5 pb-3.5 pt-2 border-t border-slate-100 flex items-center gap-2">
+            <button onclick="openOfferModal('${offer.id}')" class="flex-1 bg-navy-900 hover:bg-navy-800 text-white text-xs font-extrabold py-2.5 rounded-xl transition">
+              التفاصيل والعرض
+            </button>
+            ${cleanPhone ? `
+              <button onclick="contactWhatsApp('${offer.id}', '${cleanPhone}')" class="bg-emerald-500 hover:bg-emerald-600 text-white text-xs font-extrabold px-3.5 py-2.5 rounded-xl transition flex items-center gap-1">
+                <span>واتساب</span>
+              </button>
+            ` : ''}
+          </div>
+        </article>
+      `;
+    }
+
+    function renderOffers(offers) {
+      const grid = document.getElementById('offersGrid');
+      const empty = document.getElementById('emptyState');
+      document.getElementById('offersCount').textContent = `${offers.length} عرض`;
+
+      if (offers.length === 0) {
+        grid.innerHTML = '';
+        empty.classList.remove('hidden');
+        return;
+      }
+
+      empty.classList.add('hidden');
+      grid.innerHTML = offers.map(buildOfferCardHtml).join('');
+    }
+
+    function getYouTubeEmbedUrl(url) {
+      if (!url) return null;
+      const trimmed = String(url).trim();
+      const shortsMatch = trimmed.match(/youtube\.com\/shorts\/([A-Za-z0-9_-]{6,})/);
+      if (shortsMatch) return `https://www.youtube.com/embed/${shortsMatch[1]}?autoplay=1`;
+
+      const watchMatch = trimmed.match(/[?&]v=([A-Za-z0-9_-]{6,})/);
+      if (watchMatch) return `https://www.youtube.com/embed/${watchMatch[1]}?autoplay=1`;
+
+      const shortLinkMatch = trimmed.match(/youtu\.be\/([A-Za-z0-9_-]{6,})/);
+      if (shortLinkMatch) return `https://www.youtube.com/embed/${shortLinkMatch[1]}?autoplay=1`;
+
+      return null;
+    }
+
+    function openOfferModal(offerId, activeImageUrl = null) {
+      const offer = allOffers.find(o => o.id === offerId);
+      if (!offer) return;
+
+      if (!activeImageUrl) {
+        trackStat(offer.id, 'views');
+      }
+
+      const store = offer.stores || {};
+      const storeId = store.id || offer.store_id || '';
+      const isLoyaltyStore = store.is_loyalty_enabled !== false;
+      const discount = calcDiscount(offer.old_price, offer.new_price);
+      const validity = getOfferValidity(offer);
+      const gallery = [offer.image_url, ...(Array.isArray(offer.gallery_urls) ? offer.gallery_urls : [])].filter(Boolean);
+      const currentImg = activeImageUrl || gallery[0] || '';
+      const fitClass = modalFitCover ? 'object-cover' : 'object-contain';
+      const cleanPhone = normalizeWhatsAppPhone(store.whatsapp);
+      const safeStoreName = String(store.name_ar || 'المتجر').replace(/'/g, "\\'");
+      const safeOfferTitle = String(offer.title || '').replace(/'/g, "\\'");
+
+      document.getElementById('modalContent').innerHTML = `
+        <div class="relative bg-navy-900">
+          <div id="modalMediaStage" class="w-full min-h-[220px] max-h-[340px] flex items-center justify-center bg-slate-900 overflow-hidden">
+            <img id="modalMainImage" src="${currentImg}" alt="${offer.title}" class="w-full max-h-[340px] ${fitClass}" />
+          </div>
+
+          <button onclick="closeOfferModal()" class="absolute top-3 left-3 w-9 h-9 rounded-full bg-navy-900/85 text-white font-bold flex items-center justify-center shadow">
+            ✕
+          </button>
+
+          <button
+            type="button"
+            onclick="toggleModalImageFit('${offer.id}', '${currentImg}')"
+            class="absolute top-3 right-3 bg-navy-900/85 hover:bg-navy-900 text-white text-[11px] font-extrabold px-2.5 py-1.5 rounded-xl shadow"
+          >
+            ${modalFitCover ? '🔍 عرض كامل' : '🖼️ ملء الإطار'}
+          </button>
+
+          ${discount > 0 ? `
+            <span class="absolute bottom-3 right-3 bg-scoop-600 text-white text-xs font-black px-3 py-1 rounded-xl shadow">
+              خصم ${discount}%
+            </span>
+          ` : ''}
+        </div>
+
+        ${gallery.length > 1 || offer.video_url ? `
+          <div class="px-5 pt-3 flex items-center gap-2 overflow-x-auto no-scrollbar">
+            ${gallery.map((imgSrc, idx) => `
+              <button
+                type="button"
+                onclick="openOfferModal('${offer.id}', '${String(imgSrc).replace(/'/g, "\\'")}')"
+                class="w-14 h-14 rounded-xl overflow-hidden border-2 shrink-0 transition ${
+                  currentImg === imgSrc ? 'border-scoop-500' : 'border-slate-200 opacity-75 hover:opacity-100'
+                }"
+              >
+                <img src="${imgSrc}" alt="صورة ${idx + 1}" class="w-full h-full object-cover" />
+              </button>
+            `).join('')}
+
+            ${offer.video_url ? `
+              <button
+                type="button"
+                onclick="playOfferVideoOnDemand('${String(offer.video_url).replace(/'/g, "\\'")}')"
+                class="shrink-0 h-14 px-3.5 rounded-xl bg-purple-600 hover:bg-purple-700 text-white text-xs font-black flex items-center gap-1.5 shadow transition"
+              >
+                <span>🎥</span>
+                <span>تشغيل الفيديو</span>
+              </button>
+            ` : ''}
+          </div>
+        ` : ''}
+
+        <div class="p-5 space-y-3.5">
+          <div class="flex items-center justify-between gap-2 flex-wrap">
+            <span class="text-xs font-extrabold text-scoop-600 bg-scoop-50 px-2.5 py-1 rounded-lg">
+              🏪 ${store.name_ar || 'متجر في صنعاء'} ${store.is_verified ? '✔' : ''}
+            </span>
+            <span class="text-[11px] font-extrabold ${validity.labelClass}">⏳ ${validity.labelText}</span>
+          </div>
+
+          <div>
+            <h2 class="text-lg font-black text-navy-900 leading-snug mb-1.5">${offer.title}</h2>
+            <p class="text-xs text-slate-600 leading-relaxed">${offer.description || 'عرض حصري لفترة محدودة عبر تطبيق سكوب صنعاء.'}</p>
+          </div>
+
+          <div class="bg-slate-50 border border-slate-200/80 rounded-2xl p-3.5 flex items-center justify-between">
+            <div>
+              <span class="text-[11px] text-slate-500 block font-bold">سعر العرض في سكوب صنعاء</span>
+              <span class="text-2xl font-black text-scoop-600">${formatNumber(offer.new_price)} <span class="text-sm">${offer.currency || 'ر.ي'}</span></span>
+            </div>
+            ${offer.old_price ? `
+              <div class="text-left">
+                <span class="text-[11px] text-slate-400 block">السعر السابق</span>
+                <span class="text-sm text-slate-400 line-through font-bold">${formatNumber(offer.old_price)} ${offer.currency || 'ر.ي'}</span>
+              </div>
+            ` : ''}
+          </div>
+
+          ${storeId && isLoyaltyStore && !isDemoMode ? `
+            <button
+              type="button"
+              onclick="openOfferCashierModal('${storeId}', '${offer.id}', '${safeStoreName}', '${safeOfferTitle}')"
+              class="w-full bg-gradient-to-l from-scoop-600 to-scoop-500 hover:opacity-95 text-white font-black text-xs py-3.5 rounded-2xl shadow-md flex items-center justify-center gap-2 transition"
+            >
+              <span>🎟️</span>
+              <span>تأكيد الشراء عند الكاشير (نقاط وقرعة)</span>
+            </button>
+          ` : ''}
+
+          <div class="bg-navy-900 text-white rounded-2xl p-4">
+            <div class="text-xs font-extrabold text-scoop-500 mb-1">📍 موقع المتجر والفروع</div>
+            <p class="text-xs text-slate-200 font-bold">${store.district ? `حي ${store.district} — ` : ''}${store.address_text || 'صنعاء'}</p>
+            ${store.branches_note ? `<p class="text-[11px] text-slate-400 mt-1">ℹ️ ${store.branches_note}</p>` : ''}
+          </div>
+
+          <div class="grid grid-cols-2 gap-2.5">
+            ${cleanPhone ? `
+              <button onclick="contactWhatsApp('${offer.id}', '${cleanPhone}')" class="bg-emerald-500 hover:bg-emerald-600 text-white font-extrabold text-xs py-3 rounded-xl flex items-center justify-center gap-1.5 shadow-sm">
+                <span>💬 اطلب عبر واتساب</span>
+              </button>
+            ` : ''}
+            ${store.map_url ? `
+              <button onclick="openStoreMap('${offer.id}', '${store.map_url}')" class="bg-slate-100 hover:bg-slate-200 text-navy-900 font-extrabold text-xs py-3 rounded-xl flex items-center justify-center gap-1.5">
+                <span>🗺️ الموقع على الخريطة</span>
+              </button>
+            ` : ''}
+          </div>
+        </div>
+      `;
+
+      document.getElementById('offerModal').classList.remove('hidden');
+    }
+
+    function toggleModalImageFit(offerId, currentImg) {
+      modalFitCover = !modalFitCover;
+      openOfferModal(offerId, currentImg);
+    }
+
+    function playOfferVideoOnDemand(videoUrl) {
+      const stage = document.getElementById('modalMediaStage');
+      if (!stage || !videoUrl) return;
+
+      const ytEmbed = getYouTubeEmbedUrl(videoUrl);
+      if (ytEmbed) {
+        stage.innerHTML = `
+          <iframe
+            src="${ytEmbed}"
+            class="w-full h-64 border-0"
+            allow="autoplay; encrypted-media; picture-in-picture"
+            allowfullscreen
+          ></iframe>
+        `;
+      } else {
+        stage.innerHTML = `
+          <video
+            src="${videoUrl}"
+            controls
+            autoplay
+            playsinline
+            preload="metadata"
+            class="w-full max-h-64 bg-black"
+          ></video>
+        `;
+      }
+    }
+
+    function closeOfferModal() {
+      const stage = document.getElementById('modalMediaStage');
+      if (stage) stage.innerHTML = '';
+      document.getElementById('offerModal').classList.add('hidden');
+    }
+
+    function closeModalOnBackdrop(e) {
+      if (e.target.id === 'offerModal') closeOfferModal();
+    }
+
+    async function trackStat(offerId, column) {
+      if (isDemoMode || String(offerId).startsWith('demo-') || !navigator.onLine) return;
+      try {
+        await db.rpc('increment_offer_stat', {
+          offer_id: offerId,
+          stat_column: column
+        });
+
+        const meta = detectDeviceInfo();
+        await db.from('visitor_events').insert([{
+          offer_id: offerId,
+          event_type: column,
+          device_type: meta.device_type,
+          timezone: meta.timezone,
+          locale: meta.locale,
+          entry_source: meta.entry_source
+        }]);
+      } catch (e) {}
+    }
+
+    function buildWhatsAppOfferMessage(offer) {
+      const store = offer.stores || {};
+      const title = offer.title || 'عرض';
+      const priceText = `${formatNumber(offer.new_price)} ${offer.currency || 'ر.ي'}`;
+      const districtText = store.district ? `حي ${store.district}` : 'صنعاء';
+      const siteUrl = window.location.href;
+
+      return [
+        'مرحباً، شاهدت عرضكم عبر *سكوب صنعاء*:',
+        `• العرض: ${title}`,
+        `• السعر: ${priceText}`,
+        `• الحي: ${districtText}`,
+        '',
+        'موقع سكوب صنعاء:',
+        siteUrl,
+        ''
+      ].join('\n');
+    }
+
+    function contactWhatsApp(offerId, phone) {
+      const cleanPhone = normalizeWhatsAppPhone(phone);
+      if (!cleanPhone) {
+        showToast('رقم واتساب المتجر غير متوفر');
+        return;
+      }
+
+      trackStat(offerId, 'whatsapp');
+
+      const offer = allOffers.find(o => String(o.id) === String(offerId)) || { title: 'العرض', new_price: '', currency: 'ر.ي', stores: {} };
+      const encodedMsg = encodeURIComponent(buildWhatsAppOfferMessage(offer));
+      window.open(`https://wa.me/${cleanPhone}?text=${encodedMsg}`, '_blank');
+    }
+
+    function openStoreMap(offerId, mapUrl) {
+      trackStat(offerId, 'map');
+      window.open(mapUrl, '_blank');
+    }
+
+    function toggleSave(offerId) {
+      const idx = savedOfferIds.indexOf(offerId);
+      if (idx === -1) {
+        savedOfferIds.push(offerId);
+        trackStat(offerId, 'saves');
+        showToast('تم حفظ العرض في المفضلة ❤️');
+      } else {
+        savedOfferIds.splice(idx, 1);
+        showToast('تمت إزالة العرض من المحفوظات');
+      }
+      localStorage.setItem('scoop_saved_offers', JSON.stringify(savedOfferIds));
+      updateSavedBadge();
+      applyFilters();
+    }
+
+    function updateSavedBadge() {
+      const badge = document.getElementById('savedBadge');
+      if (savedOfferIds.length > 0) {
+        badge.textContent = savedOfferIds.length;
+        badge.classList.remove('hidden');
+      } else {
+        badge.classList.add('hidden');
+      }
+    }
+  
+    window.addEventListener('online', async () => {
+      updateOfflineStatusUI();
+      showToast('عاد الاتصال بالإنترنت، جاري تحديث العروض...');
+      await Promise.all([fetchCategories(), fetchDistricts(), fetchStoresList(), fetchDrawAndTickets()]);
+      updateLoyaltyUI();
+      await fetchOffers();
+    });
+
+    window.addEventListener('offline', () => {
+      updateOfflineStatusUI();
+    });
+
+    initApp();
+  </script>
+
+  <script>
+    let deferredInstallPrompt = null;
+    let pendingServiceWorker = null;
+    const installBtn = document.getElementById('installAppBtn');
+
+    function showUpdateBanner(worker) {
+      pendingServiceWorker = worker;
+      const banner = document.getElementById('appUpdateBanner');
+      if (banner) banner.classList.remove('hidden');
+    }
+
+    function applyAppUpdate() {
+      if (pendingServiceWorker) {
+        pendingServiceWorker.postMessage({ type: 'SKIP_WAITING' });
+      }
+      window.location.reload();
+    }
+
+    window.addEventListener('beforeinstallprompt', (e) => {
+      e.preventDefault();
+      deferredInstallPrompt = e;
+      if (installBtn) {
+        installBtn.classList.remove('hidden');
+        installBtn.classList.add('inline-flex');
+      }
+    });
+
+    if (installBtn) {
+      installBtn.addEventListener('click', async () => {
+        if (!deferredInstallPrompt) return;
+        deferredInstallPrompt.prompt();
+        const { outcome } = await deferredInstallPrompt.userChoice;
+        if (outcome === 'accepted') {
+          installBtn.classList.add('hidden');
+          installBtn.classList.remove('inline-flex');
+        }
+        deferredInstallPrompt = null;
+      });
+    }
+
+    window.addEventListener('appinstalled', () => {
+      deferredInstallPrompt = null;
+      if (installBtn) {
+        installBtn.classList.add('hidden');
+        installBtn.classList.remove('inline-flex');
+      }
+    });
+
+    if ('serviceWorker' in navigator) {
+      window.addEventListener('load', () => {
+        navigator.serviceWorker.register('./sw.js')
+          .then((reg) => {
+            if (reg.waiting) {
+              showUpdateBanner(reg.waiting);
+            }
+            reg.addEventListener('updatefound', () => {
+              const installingWorker = reg.installing;
+              if (!installingWorker) return;
+              installingWorker.addEventListener('statechange', () => {
+                if (installingWorker.state === 'installed' && navigator.serviceWorker.controller) {
+                  showUpdateBanner(installingWorker);
+                }
+              });
+            });
+          })
+          .catch((err) => {
+            console.error('SW registration failed:', err);
+          });
+      });
+    }
+  </script>
+
+</body>
+</html>
